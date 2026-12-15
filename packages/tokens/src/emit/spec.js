@@ -64,6 +64,15 @@ export function specsSwift(root) {
         `    public static let standard: ${enumeration.type} = .${camel(enumeration.default)}`,
       ];
     }
+    // Swift does not synthesize allCases for an enum with a deprecated case. Listing the raw
+    // values keeps the order of the spec without naming the deprecated case, which would warn.
+    const allCases = enumeration.values.some(({ deprecated }) => deprecated)
+      ? [
+          "",
+          "    /// Every value, in the order the spec lists them.",
+          `    public static let allCases: [${enumeration.type}] = [${enumeration.values.map(({ value }) => `"${value}"`).join(", ")}].compactMap(${enumeration.type}.init(rawValue:))`,
+        ]
+      : [];
     return [
       `/// ${enumeration.component}: ${enumeration.description}`,
       ...deprecationNote(enumeration, "///"),
@@ -71,6 +80,7 @@ export function specsSwift(root) {
       indent(cases.join("\n"), 1),
       "",
       ...standard,
+      ...allCases,
       "}",
     ].join("\n");
   });

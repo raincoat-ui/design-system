@@ -248,6 +248,12 @@ test("each platform marks deprecated values of a component", () => {
     specsSwift(dir),
     /@available\(\*, deprecated, message: "Use md, and let wide content scroll\."\)\n\s*case lg/,
   );
+  // Swift does not synthesize allCases once a case is deprecated.
+  assert.match(
+    specsSwift(dir),
+    /public static let allCases: \[DialogSize\] = \["sm", "md", "lg"\]\.compactMap\(DialogSize\.init\(rawValue:\)\)/,
+  );
+  assert.doesNotMatch(specsSwift(repoRoot), /static let allCases/);
   assert.match(
     specsKotlin(dir),
     /@Deprecated\("Use md, and let wide content scroll\."\)\n\s*Lg\("lg"\),/,
