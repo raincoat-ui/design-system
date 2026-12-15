@@ -9,6 +9,7 @@ import {
   HEADER,
   hexParts,
   indent,
+  kotlinString,
   layers,
   milliseconds,
   pascal,
@@ -115,9 +116,25 @@ function classBody(node) {
   );
   const leaves = node.leaves.flatMap((leaf) => [
     `/** ${leaf.token.description.replaceAll("*/", "* /")} */`,
+    ...(leaf.token.deprecated === undefined ? [] : [deprecation(leaf.token)]),
     `public val ${member(leaf.segment)}: ${kotlinOf(leaf.type).type},`,
   ]);
   return [...groups, ...leaves].join("\n");
+}
+
+/**
+ * The marker of a deprecated token. The alias of a renamed token in the same group says what
+ * to write instead, which an IDE offers to do.
+ */
+function deprecation(token) {
+  const message = typeof token.deprecated === "string" ? token.deprecated : "Deprecated.";
+  const to = token.renamedTo?.split(".");
+  const sameGroup =
+    to &&
+    to.length === token.path.length &&
+    to.slice(0, -1).every((segment, i) => segment === token.path[i]);
+  const replace = sameGroup ? `, ReplaceWith(${kotlinString(member(to.at(-1)))})` : "";
+  return `@Deprecated(${kotlinString(message)}${replace})`;
 }
 
 /** tokens/.../generated/TokenSet.kt: the structure of a token set. */
@@ -136,6 +153,13 @@ export function tokenSetKotlin(files) {
         `"${token.id}" to TokenFormat.${kotlinOf(type).format}(${token.path.map(member).join(".")}),`,
     );
 
+  // flattened() reads every token, deprecated ones too, which warnings as errors would refuse.
+  const suppress = [...groupsOf(top)].some((node) =>
+    node.leaves.some((leaf) => leaf.token.deprecated !== undefined),
+  )
+    ? '    @Suppress("DEPRECATION")\n'
+    : "";
+
   return `${HEADER}
 
 package ${TOKENS_PACKAGE}
@@ -147,7 +171,7 @@ ${indent(classBody(top), 1)}
 ${indent(nested.join("\n\n"), 1)}
 
     /** Every token as text, keyed by its id in the token source. Used by the contract tests. */
-    public fun flattened(): Map<String, String> = mapOf(
+${suppress}    public fun flattened(): Map<String, String> = mapOf(
 ${indent(flattened.join("\n"), 2)}
     )
 }
