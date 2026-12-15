@@ -3,63 +3,37 @@
   "radius": {
     "$type": "dimension",
     "$description": "Corner radii. Themes may change these to set how round a brand feels.",
-    "square": {
+    "none": {
       "$value": "{dimension.0}",
       "$description": "Square corners.",
-      "$extensions": {
-        "raincoat": {
-          "overridable": true
-        }
-      }
+      "$extensions": { "raincoat": { "overridable": true } }
     },
     "sm": {
       "$value": "{dimension.2}",
       "$description": "Small radius, for compact elements such as tags.",
-      "$extensions": {
-        "raincoat": {
-          "overridable": true
-        }
-      }
+      "$extensions": { "raincoat": { "overridable": true } }
     },
     "md": {
       "$value": "{dimension.2}",
       "$description": "Medium radius, for buttons and inputs.",
-      "$extensions": {
-        "raincoat": {
-          "overridable": true
-        }
-      }
+      "$extensions": { "raincoat": { "overridable": true } }
     },
     "lg": {
       "$value": "{dimension.2}",
       "$description": "Large radius, for cards and dialogs.",
-      "$extensions": {
-        "raincoat": {
-          "overridable": true
-        }
-      }
+      "$extensions": { "raincoat": { "overridable": true } }
     },
     "full": {
       "$value": "{dimension.9999}",
       "$description": "Fully rounded ends, for pills and circular controls.",
-      "$extensions": {
-        "raincoat": {
-          "overridable": true
-        }
-      }
+      "$extensions": { "raincoat": { "overridable": true } }
     }
   },
   "border-width": {
     "$type": "dimension",
     "$description": "Border widths. Locked: the focus ring width is an accessibility minimum.",
-    "thin": {
-      "$value": "{dimension.1}",
-      "$description": "The default border on controls."
-    },
-    "thick": {
-      "$value": "{dimension.2}",
-      "$description": "Emphasized borders and small offsets."
-    },
+    "thin": { "$value": "{dimension.1}", "$description": "The default border on controls." },
+    "thick": { "$value": "{dimension.2}", "$description": "Emphasized borders and small offsets." },
     "focus": {
       "$value": "{dimension.2}",
       "$description": "The width of the focus ring. Never less than 2px."
@@ -75,10 +49,7 @@
       }
     },
     "icon": {
-      "sm": {
-        "$value": "{dimension.16}",
-        "$description": "Icons inside small controls."
-      },
+      "sm": { "$value": "{dimension.16}", "$description": "Icons inside small controls." },
       "md": {
         "$value": "{dimension.20}",
         "$description": "Icons inside medium and large controls."

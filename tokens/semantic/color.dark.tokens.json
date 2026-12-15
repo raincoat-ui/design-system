@@ -48,8 +48,7 @@
           "raincoat": {
             "overridable": true
           }
-        },
-        "$deprecated": "Use color.bg.raised instead."
+        }
       },
       "disabled": {
         "$value": "{color.neutral.800}",

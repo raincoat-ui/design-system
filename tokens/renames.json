@@ -1,6 +1,4 @@
 {
   "$description": "Tokens that were renamed, by their old id, with the id they have now. Each old id is kept as a deprecated alias of the new token until the deprecation policy allows its removal (ADR 0008, ADR 0020). Remove an entry only to remove that alias.",
-  "renames": {
-    "radius.none": "radius.square"
-  }
+  "renames": {}
 }

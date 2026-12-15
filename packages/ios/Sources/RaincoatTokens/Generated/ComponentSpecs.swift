@@ -35,14 +35,10 @@ public enum DialogSize: String, CaseIterable, Sendable {
     /// The default width, for a short form.
     case md
     /// A dialog with wide content, such as a table or a preview.
-    @available(*, deprecated, message: "Use md, and let wide content scroll.")
     case lg
 
     /// The value used when none is given.
     public static let standard: DialogSize = .md
-
-    /// Every value, in the order the spec lists them.
-    public static let allCases: [DialogSize] = ["sm", "md", "lg"].compactMap(DialogSize.init(rawValue:))
 }
 
 /// Sheet: The edge of the window the sheet comes from. On iOS every sheet is the system sheet, from the bottom on iPhone and centered on iPad.

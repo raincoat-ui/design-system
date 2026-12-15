@@ -56,7 +56,7 @@ private fun lightComfortable(): Map<String, String> = mapOf(
     "motion.easing.leave" to "0.4000,0.0000,1.0000,1.0000",
     "shadow.raised" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
     "shadow.overlay" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
-    "radius.square" to "0.0000",
+    "radius.none" to "0.0000",
     "radius.sm" to "0.0000",
     "radius.md" to "0.0000",
     "radius.lg" to "0.0000",
@@ -242,7 +242,6 @@ private fun lightComfortable(): Map<String, String> = mapOf(
     "toast.enter.easing" to "0.2000,0.0000,0.0000,1.0000",
     "toast.exit.duration" to "0.1000",
     "toast.exit.easing" to "0.4000,0.0000,1.0000,1.0000",
-    "radius.none" to "0.0000",
 )
 
 private fun lightCompact(): Map<String, String> = mapOf(
@@ -287,7 +286,7 @@ private fun lightCompact(): Map<String, String> = mapOf(
     "motion.easing.leave" to "0.4000,0.0000,1.0000,1.0000",
     "shadow.raised" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
     "shadow.overlay" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
-    "radius.square" to "0.0000",
+    "radius.none" to "0.0000",
     "radius.sm" to "0.0000",
     "radius.md" to "0.0000",
     "radius.lg" to "0.0000",
@@ -473,7 +472,6 @@ private fun lightCompact(): Map<String, String> = mapOf(
     "toast.enter.easing" to "0.2000,0.0000,0.0000,1.0000",
     "toast.exit.duration" to "0.1000",
     "toast.exit.easing" to "0.4000,0.0000,1.0000,1.0000",
-    "radius.none" to "0.0000",
 )
 
 private fun darkComfortable(): Map<String, String> = mapOf(
@@ -518,7 +516,7 @@ private fun darkComfortable(): Map<String, String> = mapOf(
     "motion.easing.leave" to "0.4000,0.0000,1.0000,1.0000",
     "shadow.raised" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
     "shadow.overlay" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
-    "radius.square" to "0.0000",
+    "radius.none" to "0.0000",
     "radius.sm" to "0.0000",
     "radius.md" to "0.0000",
     "radius.lg" to "0.0000",
@@ -704,7 +702,6 @@ private fun darkComfortable(): Map<String, String> = mapOf(
     "toast.enter.easing" to "0.2000,0.0000,0.0000,1.0000",
     "toast.exit.duration" to "0.1000",
     "toast.exit.easing" to "0.4000,0.0000,1.0000,1.0000",
-    "radius.none" to "0.0000",
 )
 
 private fun darkCompact(): Map<String, String> = mapOf(
@@ -749,7 +746,7 @@ private fun darkCompact(): Map<String, String> = mapOf(
     "motion.easing.leave" to "0.4000,0.0000,1.0000,1.0000",
     "shadow.raised" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
     "shadow.overlay" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
-    "radius.square" to "0.0000",
+    "radius.none" to "0.0000",
     "radius.sm" to "0.0000",
     "radius.md" to "0.0000",
     "radius.lg" to "0.0000",
@@ -935,7 +932,6 @@ private fun darkCompact(): Map<String, String> = mapOf(
     "toast.enter.easing" to "0.2000,0.0000,0.0000,1.0000",
     "toast.exit.duration" to "0.1000",
     "toast.exit.easing" to "0.4000,0.0000,1.0000,1.0000",
-    "radius.none" to "0.0000",
 )
 
 private fun lightHighContrastComfortable(): Map<String, String> = mapOf(
@@ -980,7 +976,7 @@ private fun lightHighContrastComfortable(): Map<String, String> = mapOf(
     "motion.easing.leave" to "0.4000,0.0000,1.0000,1.0000",
     "shadow.raised" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
     "shadow.overlay" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
-    "radius.square" to "0.0000",
+    "radius.none" to "0.0000",
     "radius.sm" to "0.0000",
     "radius.md" to "0.0000",
     "radius.lg" to "0.0000",
@@ -1166,7 +1162,6 @@ private fun lightHighContrastComfortable(): Map<String, String> = mapOf(
     "toast.enter.easing" to "0.2000,0.0000,0.0000,1.0000",
     "toast.exit.duration" to "0.1000",
     "toast.exit.easing" to "0.4000,0.0000,1.0000,1.0000",
-    "radius.none" to "0.0000",
 )
 
 private fun lightHighContrastCompact(): Map<String, String> = mapOf(
@@ -1211,7 +1206,7 @@ private fun lightHighContrastCompact(): Map<String, String> = mapOf(
     "motion.easing.leave" to "0.4000,0.0000,1.0000,1.0000",
     "shadow.raised" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
     "shadow.overlay" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
-    "radius.square" to "0.0000",
+    "radius.none" to "0.0000",
     "radius.sm" to "0.0000",
     "radius.md" to "0.0000",
     "radius.lg" to "0.0000",
@@ -1397,7 +1392,6 @@ private fun lightHighContrastCompact(): Map<String, String> = mapOf(
     "toast.enter.easing" to "0.2000,0.0000,0.0000,1.0000",
     "toast.exit.duration" to "0.1000",
     "toast.exit.easing" to "0.4000,0.0000,1.0000,1.0000",
-    "radius.none" to "0.0000",
 )
 
 private fun darkHighContrastComfortable(): Map<String, String> = mapOf(
@@ -1442,7 +1436,7 @@ private fun darkHighContrastComfortable(): Map<String, String> = mapOf(
     "motion.easing.leave" to "0.4000,0.0000,1.0000,1.0000",
     "shadow.raised" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
     "shadow.overlay" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
-    "radius.square" to "0.0000",
+    "radius.none" to "0.0000",
     "radius.sm" to "0.0000",
     "radius.md" to "0.0000",
     "radius.lg" to "0.0000",
@@ -1628,7 +1622,6 @@ private fun darkHighContrastComfortable(): Map<String, String> = mapOf(
     "toast.enter.easing" to "0.2000,0.0000,0.0000,1.0000",
     "toast.exit.duration" to "0.1000",
     "toast.exit.easing" to "0.4000,0.0000,1.0000,1.0000",
-    "radius.none" to "0.0000",
 )
 
 private fun darkHighContrastCompact(): Map<String, String> = mapOf(
@@ -1673,7 +1666,7 @@ private fun darkHighContrastCompact(): Map<String, String> = mapOf(
     "motion.easing.leave" to "0.4000,0.0000,1.0000,1.0000",
     "shadow.raised" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
     "shadow.overlay" to "#00000000|0.0000|0.0000|0.0000|0.0000|false",
-    "radius.square" to "0.0000",
+    "radius.none" to "0.0000",
     "radius.sm" to "0.0000",
     "radius.md" to "0.0000",
     "radius.lg" to "0.0000",
@@ -1859,5 +1852,4 @@ private fun darkHighContrastCompact(): Map<String, String> = mapOf(
     "toast.enter.easing" to "0.2000,0.0000,0.0000,1.0000",
     "toast.exit.duration" to "0.1000",
     "toast.exit.easing" to "0.4000,0.0000,1.0000,1.0000",
-    "radius.none" to "0.0000",
 )

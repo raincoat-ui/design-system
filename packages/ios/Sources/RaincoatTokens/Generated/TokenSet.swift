@@ -64,9 +64,7 @@ public struct RaincoatTokenSet: Hashable, Sendable {
         /// A quiet fill for grouping content, such as a table header.
         public let subtle: TokenColor
         /// A surface in the opposite scheme, such as a toast.
-        @available(*, deprecated, message: "Use color.bg.raised instead.")
-        public var inverse: TokenColor { _inverse }
-        let _inverse: TokenColor
+        public let inverse: TokenColor
         /// Fill of a disabled control.
         public let disabled: TokenColor
         /// The veil over the screen behind a modal surface, such as a dialog.
@@ -77,7 +75,7 @@ public struct RaincoatTokenSet: Hashable, Sendable {
             self.surface = surface
             self.raised = raised
             self.subtle = subtle
-            self._inverse = inverse
+            self.inverse = inverse
             self.disabled = disabled
             self.scrim = scrim
         }
@@ -301,7 +299,7 @@ public struct RaincoatTokenSet: Hashable, Sendable {
 
     public struct RadiusTokens: Hashable, Sendable {
         /// Square corners.
-        public let square: Double
+        public let none: Double
         /// Small radius, for compact elements such as tags.
         public let sm: Double
         /// Medium radius, for buttons and inputs.
@@ -310,18 +308,13 @@ public struct RaincoatTokenSet: Hashable, Sendable {
         public let lg: Double
         /// Fully rounded ends, for pills and circular controls.
         public let full: Double
-        /// Renamed to radius.square. Kept as an alias until it is removed.
-        @available(*, deprecated, message: "Renamed to radius.square.", renamed: "square")
-        public var none: Double { _none }
-        let _none: Double
 
-        public init(square: Double, sm: Double, md: Double, lg: Double, full: Double, none: Double) {
-            self.square = square
+        public init(none: Double, sm: Double, md: Double, lg: Double, full: Double) {
+            self.none = none
             self.sm = sm
             self.md = md
             self.lg = lg
             self.full = full
-            self._none = none
         }
     }
 
@@ -1319,7 +1312,7 @@ extension RaincoatTokenSet {
             "color.bg.surface": TokenFormat.string(color.bg.surface),
             "color.bg.raised": TokenFormat.string(color.bg.raised),
             "color.bg.subtle": TokenFormat.string(color.bg.subtle),
-            "color.bg.inverse": TokenFormat.string(color.bg._inverse),
+            "color.bg.inverse": TokenFormat.string(color.bg.inverse),
             "color.bg.disabled": TokenFormat.string(color.bg.disabled),
             "color.bg.scrim": TokenFormat.string(color.bg.scrim),
             "color.fg.default": TokenFormat.string(color.fg.default),
@@ -1362,12 +1355,11 @@ extension RaincoatTokenSet {
             "motion.easing.leave": TokenFormat.string(motion.easing.leave),
             "shadow.raised": TokenFormat.string(shadow.raised),
             "shadow.overlay": TokenFormat.string(shadow.overlay),
-            "radius.square": TokenFormat.string(radius.square),
+            "radius.none": TokenFormat.string(radius.none),
             "radius.sm": TokenFormat.string(radius.sm),
             "radius.md": TokenFormat.string(radius.md),
             "radius.lg": TokenFormat.string(radius.lg),
             "radius.full": TokenFormat.string(radius.full),
-            "radius.none": TokenFormat.string(radius._none),
             "border-width.thin": TokenFormat.string(borderWidth.thin),
             "border-width.thick": TokenFormat.string(borderWidth.thick),
             "border-width.focus": TokenFormat.string(borderWidth.focus),

@@ -33,7 +33,7 @@ export const BUTTON_SIZE_DEFAULT: ButtonSize = "md";
  * Dialog: The width of the dialog. On a window narrower than that, it spans the width of the window less a margin.
  * - `sm`: A dialog with a sentence or two and a few buttons.
  * - `md`: The default width, for a short form.
- * - `lg`: A dialog with wide content, such as a table or a preview. Deprecated: Use md, and let wide content scroll.
+ * - `lg`: A dialog with wide content, such as a table or a preview.
  */
 export type DialogSize = "sm" | "md" | "lg";
 
@@ -42,9 +42,6 @@ export const DIALOG_SIZES = ["sm", "md", "lg"] as const satisfies readonly Dialo
 
 /** The DialogSize used when none is given. */
 export const DIALOG_SIZE_DEFAULT: DialogSize = "md";
-
-/** The DialogSize values that are deprecated, each with what to use instead. */
-export const DIALOG_SIZE_DEPRECATIONS = { "lg": "Use md, and let wide content scroll." } as const satisfies Readonly<Partial<Record<DialogSize, string>>>;
 
 /**
  * Sheet: The edge of the window the sheet comes from. On iOS every sheet is the system sheet, from the bottom on iPhone and centered on iPad.

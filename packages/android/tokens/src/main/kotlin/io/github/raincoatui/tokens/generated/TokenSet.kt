@@ -39,7 +39,6 @@ public data class RaincoatTokenSet(
         /** A quiet fill for grouping content, such as a table header. */
         public val subtle: TokenColor,
         /** A surface in the opposite scheme, such as a toast. */
-        @Deprecated("Use color.bg.raised instead.")
         public val inverse: TokenColor,
         /** Fill of a disabled control. */
         public val disabled: TokenColor,
@@ -177,7 +176,7 @@ public data class RaincoatTokenSet(
 
     public data class RadiusTokens(
         /** Square corners. */
-        public val square: Double,
+        public val none: Double,
         /** Small radius, for compact elements such as tags. */
         public val sm: Double,
         /** Medium radius, for buttons and inputs. */
@@ -186,9 +185,6 @@ public data class RaincoatTokenSet(
         public val lg: Double,
         /** Fully rounded ends, for pills and circular controls. */
         public val full: Double,
-        /** Renamed to radius.square. Kept as an alias until it is removed. */
-        @Deprecated("Renamed to radius.square.", ReplaceWith("square"))
-        public val none: Double,
     )
 
     public data class BorderWidthTokens(
@@ -772,7 +768,6 @@ public data class RaincoatTokenSet(
     )
 
     /** Every token as text, keyed by its id in the token source. Used by the contract tests. */
-    @Suppress("DEPRECATION")
     public fun flattened(): Map<String, String> = mapOf(
         "color.bg.canvas" to TokenFormat.color(color.bg.canvas),
         "color.bg.surface" to TokenFormat.color(color.bg.surface),
@@ -821,12 +816,11 @@ public data class RaincoatTokenSet(
         "motion.easing.leave" to TokenFormat.easing(motion.easing.leave),
         "shadow.raised" to TokenFormat.shadow(shadow.raised),
         "shadow.overlay" to TokenFormat.shadow(shadow.overlay),
-        "radius.square" to TokenFormat.number(radius.square),
+        "radius.none" to TokenFormat.number(radius.none),
         "radius.sm" to TokenFormat.number(radius.sm),
         "radius.md" to TokenFormat.number(radius.md),
         "radius.lg" to TokenFormat.number(radius.lg),
         "radius.full" to TokenFormat.number(radius.full),
-        "radius.none" to TokenFormat.number(radius.none),
         "border-width.thin" to TokenFormat.number(borderWidth.thin),
         "border-width.thick" to TokenFormat.number(borderWidth.thick),
         "border-width.focus" to TokenFormat.number(borderWidth.focus),
