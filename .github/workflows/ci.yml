@@ -174,16 +174,29 @@ jobs:
         run: sha256sum --check gradle/wrapper/gradle-wrapper.jar.sha256
       # Robolectric downloads the Android runtime it tests against when the tests start, outside
       # Gradle, into ~/.m2. Without a cache, a rate limit at Maven's mirror fails the tests. The
-      # restore key lets a changed build file start from the previous downloads.
-      - name: Cache Gradle and Robolectric downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # restore keys let a changed build file start from the previous downloads.
+      # actions/cache never updates an entry it restored by its exact key, so a cache that lacked
+      # a download kept lacking it. The key ends in the run, and the job saves a new entry only
+      # when the build downloaded something the cache lacked (tools/ci/gradle-cache.sh).
+      - name: Name the Gradle cache
+        id: gradle-cache-key
+        env:
+          BUILD_FILES: ${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts') }}
+        run: echo "prefix=gradle-v2-${RUNNER_OS}-${BUILD_FILES}" >> "$GITHUB_OUTPUT"
+      - name: Restore Gradle and Robolectric downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
-          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts') }}
-          restore-keys: gradle-${{ runner.os }}-
+          key: ${{ steps.gradle-cache-key.outputs.prefix }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ steps.gradle-cache-key.outputs.prefix }}-
+            gradle-v2-${{ runner.os }}-
+            gradle-${{ runner.os }}-
+      - name: Note what the Gradle cache holds
+        run: bash tools/ci/gradle-cache.sh before
       # The token and theme modules are plain Kotlin. The Compose components are an Android
       # library, built with the Android SDK that the runner provides, and their tests run on
       # the JVM with Robolectric, so no emulator is needed. licensee is the license gate for
@@ -197,6 +210,19 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           ./gradlew test licensee --continue --no-daemon --console=plain
+      - name: List what the build downloaded
+        id: gradle-downloads
+        if: ${{ !cancelled() }}
+        run: bash tools/ci/gradle-cache.sh after
+      - name: Save the Gradle cache
+        if: ${{ !cancelled() && steps.gradle-downloads.outputs.changed == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository/org/robolectric
+          key: ${{ steps.gradle-cache-key.outputs.prefix }}-${{ steps.gradle-downloads.outputs.id }}
       # What the snapshots drew for a baseline that is missing or differs, laid out as the
       # baselines are, so that it can be reviewed and committed (CONTRIBUTING.md).
       - name: Keep what the snapshots drew
@@ -384,13 +410,27 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Verify the Gradle wrapper
         run: sha256sum --check gradle/wrapper/gradle-wrapper.jar.sha256
-      - name: Cache Gradle downloads
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # actions/cache never updates an entry it restored by its exact key, so a cache that lacked
+      # a download kept lacking it. The key ends in the run, and the job saves a new entry only
+      # when the build downloaded something the cache lacked (tools/ci/gradle-cache.sh).
+      - name: Name the Gradle cache
+        id: gradle-cache-key
+        env:
+          BUILD_FILES: ${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts') }}
+        run: echo "prefix=gradle-release-v2-${RUNNER_OS}-${BUILD_FILES}" >> "$GITHUB_OUTPUT"
+      - name: Restore Gradle downloads
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts') }}
+          key: ${{ steps.gradle-cache-key.outputs.prefix }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ steps.gradle-cache-key.outputs.prefix }}-
+            gradle-release-v2-${{ runner.os }}-
+            gradle-${{ runner.os }}-
+      - name: Note what the Gradle cache holds
+        run: bash tools/ci/gradle-cache.sh before
       - name: Build everything a release publishes
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
@@ -415,6 +455,18 @@ jobs:
           export JAVA_HOME="$JAVA_HOME_21_X64"
           node tools/release/consumers/theme-pack.mjs --tarballs build/release/npm \
             --swift build/release/design-system-swift --maven build/release/maven
+      - name: List what the build downloaded
+        id: gradle-downloads
+        if: ${{ !cancelled() }}
+        run: bash tools/ci/gradle-cache.sh after
+      - name: Save the Gradle cache
+        if: ${{ !cancelled() && steps.gradle-downloads.outputs.changed == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache-key.outputs.prefix }}-${{ steps.gradle-downloads.outputs.id }}
 
   # The only required status check. It passes when every job above passed, or was skipped by
   # a path rule, so path filters can never leave a required check waiting forever.
