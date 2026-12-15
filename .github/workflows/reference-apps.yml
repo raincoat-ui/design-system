@@ -175,6 +175,7 @@ jobs:
       - name: Verify the Gradle wrapper
         run: sha256sum --check gradle/wrapper/gradle-wrapper.jar.sha256
       - name: Cache Gradle downloads
+        id: gradle-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -191,11 +192,22 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       # The app installs the modules from a Maven repository, as any app does: by default the
       # one this checkout stages.
+      #
+      # When the cache matched the build files exactly and the modules are staged here, every
+      # download the build needs is in the cache, so Gradle runs offline: online, it still asks
+      # Maven Central about some plugins on every run, and in December about half the runs
+      # failed when Central refused a lookup (most likely its rate limit for shared CI runners).
+      # The published modules come from GitHub Pages, so a run that installs them stays online.
       - name: Stage the Android modules
         if: inputs.tree
+        env:
+          GRADLE_OFFLINE: ${{ steps.gradle-cache.outputs.cache-hit == 'true' }}
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
-          ./gradlew publishAllPublicationsToStagingRepository --no-daemon --console=plain --quiet --stacktrace --offline
+          offline=()
+          if [ "$GRADLE_OFFLINE" = true ]; then offline=(--offline); fi
+          ./gradlew publishAllPublicationsToStagingRepository --no-daemon --console=plain --quiet \
+            "${offline[@]}"
       - name: Set up Node.js
         if: ${{ !inputs.tree }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -209,12 +221,18 @@ jobs:
       # Built before the emulator starts, so that a build failure is not mistaken for a test
       # failure and does not wait for the emulator to boot.
       - name: Build the app and its tests
+        env:
+          GRADLE_OFFLINE: ${{ inputs.tree && steps.gradle-cache.outputs.cache-hit == 'true' }}
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
+          offline=()
+          if [ "$GRADLE_OFFLINE" = true ]; then offline=(--offline); fi
           ./gradlew -p apps/reference-android assembleDebug assembleDebugAndroidTest \
-            "-PraincoatTheme=$RAINCOAT_THEME" --no-daemon --console=plain --stacktrace --offline
+            "-PraincoatTheme=$RAINCOAT_THEME" --no-daemon --console=plain --stacktrace "${offline[@]}"
       # An open-source Android image made for automated tests, with no Google services.
       - name: Run the tests on an emulator
+        env:
+          GRADLE_OFFLINE: ${{ (inputs.tree && steps.gradle-cache.outputs.cache-hit == 'true') && 'true' || '' }}
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
@@ -222,7 +240,7 @@ jobs:
           arch: x86_64
           # A phone-sized screen, so that the first sections of the app fit without scrolling.
           profile: pixel_6
-          script: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew -p apps/reference-android connectedDebugAndroidTest "-PraincoatTheme=$RAINCOAT_THEME" --no-daemon --console=plain --stacktrace --offline
+          script: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew -p apps/reference-android connectedDebugAndroidTest "-PraincoatTheme=$RAINCOAT_THEME" --no-daemon --console=plain --stacktrace ${GRADLE_OFFLINE:+--offline}
       - name: Keep the test report when a test fails
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
