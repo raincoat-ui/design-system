@@ -196,7 +196,7 @@ jobs:
       - name: Test, and check the licenses of shipped dependencies
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
-          ./gradlew test licensee --continue --no-daemon --console=plain --stacktrace
+          ./gradlew test licensee --continue --no-daemon --console=plain --stacktrace --offline
       # What the snapshots drew for a baseline that is missing or differs, laid out as the
       # baselines are, so that it can be reviewed and committed (CONTRIBUTING.md).
       - name: Keep what the snapshots drew

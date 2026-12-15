@@ -195,7 +195,7 @@ jobs:
         if: inputs.tree
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
-          ./gradlew publishAllPublicationsToStagingRepository --no-daemon --console=plain --quiet --stacktrace
+          ./gradlew publishAllPublicationsToStagingRepository --no-daemon --console=plain --quiet --stacktrace --offline
       - name: Set up Node.js
         if: ${{ !inputs.tree }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -212,7 +212,7 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           ./gradlew -p apps/reference-android assembleDebug assembleDebugAndroidTest \
-            "-PraincoatTheme=$RAINCOAT_THEME" --no-daemon --console=plain --stacktrace
+            "-PraincoatTheme=$RAINCOAT_THEME" --no-daemon --console=plain --stacktrace --offline
       # An open-source Android image made for automated tests, with no Google services.
       - name: Run the tests on an emulator
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -222,7 +222,7 @@ jobs:
           arch: x86_64
           # A phone-sized screen, so that the first sections of the app fit without scrolling.
           profile: pixel_6
-          script: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew -p apps/reference-android connectedDebugAndroidTest "-PraincoatTheme=$RAINCOAT_THEME" --no-daemon --console=plain --stacktrace
+          script: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew -p apps/reference-android connectedDebugAndroidTest "-PraincoatTheme=$RAINCOAT_THEME" --no-daemon --console=plain --stacktrace --offline
       - name: Keep the test report when a test fails
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
