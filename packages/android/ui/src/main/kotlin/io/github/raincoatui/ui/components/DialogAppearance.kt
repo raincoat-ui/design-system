@@ -48,6 +48,7 @@ internal data class DialogAppearance(
     val halfGap: Double get() = gap / 2
 
     /** The width of a dialog of a size, before a narrow window makes it narrower. */
+    @Suppress("DEPRECATION")
     fun width(size: DialogSize): Double = when (size) {
         DialogSize.Sm -> widthSm
         DialogSize.Md -> widthMd

@@ -85,6 +85,7 @@
   --rc-color-bg-surface: var(--rc-color-neutral-50);
   --rc-color-bg-raised: var(--rc-color-neutral-0);
   --rc-color-bg-subtle: var(--rc-color-neutral-100);
+  /* Deprecated: Use color.bg.raised instead. */
   --rc-color-bg-inverse: var(--rc-color-neutral-1000);
   --rc-color-bg-disabled: var(--rc-color-neutral-100);
   --rc-color-bg-scrim: var(--rc-color-scrim-40);
@@ -122,7 +123,7 @@
   --rc-motion-easing-leave: var(--rc-motion-easing-exit);
   --rc-shadow-raised: var(--rc-shadow-none);
   --rc-shadow-overlay: var(--rc-shadow-none);
-  --rc-radius-none: var(--rc-dimension-0);
+  --rc-radius-square: var(--rc-dimension-0);
   --rc-radius-sm: var(--rc-dimension-0);
   --rc-radius-md: var(--rc-dimension-0);
   --rc-radius-lg: var(--rc-dimension-0);
@@ -412,6 +413,8 @@
   --rc-toast-enter-easing: var(--rc-motion-easing-interactive);
   --rc-toast-exit-duration: var(--rc-motion-duration-fast);
   --rc-toast-exit-easing: var(--rc-motion-easing-leave);
+  /* Deprecated: Renamed to radius.square. */
+  --rc-radius-none: var(--rc-radius-square);
 }
 
 [data-theme="dark"] {
@@ -419,6 +422,7 @@
   --rc-color-bg-surface: var(--rc-color-neutral-950);
   --rc-color-bg-raised: var(--rc-color-neutral-950);
   --rc-color-bg-subtle: var(--rc-color-neutral-900);
+  /* Deprecated: Use color.bg.raised instead. */
   --rc-color-bg-inverse: var(--rc-color-neutral-0);
   --rc-color-bg-disabled: var(--rc-color-neutral-800);
   --rc-color-bg-scrim: var(--rc-color-scrim-60);
@@ -542,6 +546,7 @@
   --rc-color-bg-surface: var(--rc-color-neutral-1000);
   --rc-color-bg-raised: var(--rc-color-neutral-1000);
   --rc-color-bg-subtle: var(--rc-color-neutral-950);
+  /* Deprecated: Use color.bg.raised instead. */
   --rc-color-bg-inverse: var(--rc-color-neutral-0);
   --rc-color-bg-disabled: var(--rc-color-neutral-900);
   --rc-color-bg-scrim: var(--rc-color-scrim-80);
@@ -648,6 +653,7 @@
     --rc-color-bg-surface: var(--rc-color-neutral-950);
     --rc-color-bg-raised: var(--rc-color-neutral-950);
     --rc-color-bg-subtle: var(--rc-color-neutral-900);
+    /* Deprecated: Use color.bg.raised instead. */
     --rc-color-bg-inverse: var(--rc-color-neutral-0);
     --rc-color-bg-disabled: var(--rc-color-neutral-800);
     --rc-color-bg-scrim: var(--rc-color-scrim-60);
@@ -775,6 +781,7 @@
     --rc-color-bg-surface: var(--rc-color-neutral-1000);
     --rc-color-bg-raised: var(--rc-color-neutral-1000);
     --rc-color-bg-subtle: var(--rc-color-neutral-950);
+    /* Deprecated: Use color.bg.raised instead. */
     --rc-color-bg-inverse: var(--rc-color-neutral-0);
     --rc-color-bg-disabled: var(--rc-color-neutral-900);
     --rc-color-bg-scrim: var(--rc-color-scrim-80);

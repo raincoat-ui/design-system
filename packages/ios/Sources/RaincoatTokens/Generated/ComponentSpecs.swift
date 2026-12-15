@@ -35,6 +35,7 @@ public enum DialogSize: String, CaseIterable, Sendable {
     /// The default width, for a short form.
     case md
     /// A dialog with wide content, such as a table or a preview.
+    @available(*, deprecated, message: "Use md, and let wide content scroll.")
     case lg
 
     /// The value used when none is given.

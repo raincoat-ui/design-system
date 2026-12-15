@@ -117,11 +117,12 @@ internal object BaseThemeValues {
                 overlay = TokenShadow(layers = listOf(TokenShadowLayer(color = TokenColor(0x00000000), offsetX = 0.0, offsetY = 0.0, blur = 0.0, spread = 0.0, inset = false))),
             ),
             radius = RaincoatTokenSet.RadiusTokens(
-                none = 0.0,
+                square = 0.0,
                 sm = 2.0,
                 md = 2.0,
                 lg = 2.0,
                 full = 9999.0,
+                none = 0.0,
             ),
             borderWidth = RaincoatTokenSet.BorderWidthTokens(
                 thin = 1.0,
@@ -503,11 +504,12 @@ internal object BaseThemeValues {
                 overlay = TokenShadow(layers = listOf(TokenShadowLayer(color = TokenColor(0x00000000), offsetX = 0.0, offsetY = 0.0, blur = 0.0, spread = 0.0, inset = false))),
             ),
             radius = RaincoatTokenSet.RadiusTokens(
-                none = 0.0,
+                square = 0.0,
                 sm = 2.0,
                 md = 2.0,
                 lg = 2.0,
                 full = 9999.0,
+                none = 0.0,
             ),
             borderWidth = RaincoatTokenSet.BorderWidthTokens(
                 thin = 1.0,
@@ -889,11 +891,12 @@ internal object BaseThemeValues {
                 overlay = TokenShadow(layers = listOf(TokenShadowLayer(color = TokenColor(0x00000000), offsetX = 0.0, offsetY = 0.0, blur = 0.0, spread = 0.0, inset = false))),
             ),
             radius = RaincoatTokenSet.RadiusTokens(
-                none = 0.0,
+                square = 0.0,
                 sm = 2.0,
                 md = 2.0,
                 lg = 2.0,
                 full = 9999.0,
+                none = 0.0,
             ),
             borderWidth = RaincoatTokenSet.BorderWidthTokens(
                 thin = 1.0,
@@ -1275,11 +1278,12 @@ internal object BaseThemeValues {
                 overlay = TokenShadow(layers = listOf(TokenShadowLayer(color = TokenColor(0x00000000), offsetX = 0.0, offsetY = 0.0, blur = 0.0, spread = 0.0, inset = false))),
             ),
             radius = RaincoatTokenSet.RadiusTokens(
-                none = 0.0,
+                square = 0.0,
                 sm = 2.0,
                 md = 2.0,
                 lg = 2.0,
                 full = 9999.0,
+                none = 0.0,
             ),
             borderWidth = RaincoatTokenSet.BorderWidthTokens(
                 thin = 1.0,
@@ -1661,11 +1665,12 @@ internal object BaseThemeValues {
                 overlay = TokenShadow(layers = listOf(TokenShadowLayer(color = TokenColor(0x00000000), offsetX = 0.0, offsetY = 0.0, blur = 0.0, spread = 0.0, inset = false))),
             ),
             radius = RaincoatTokenSet.RadiusTokens(
-                none = 0.0,
+                square = 0.0,
                 sm = 2.0,
                 md = 2.0,
                 lg = 2.0,
                 full = 9999.0,
+                none = 0.0,
             ),
             borderWidth = RaincoatTokenSet.BorderWidthTokens(
                 thin = 1.0,
@@ -2047,11 +2052,12 @@ internal object BaseThemeValues {
                 overlay = TokenShadow(layers = listOf(TokenShadowLayer(color = TokenColor(0x00000000), offsetX = 0.0, offsetY = 0.0, blur = 0.0, spread = 0.0, inset = false))),
             ),
             radius = RaincoatTokenSet.RadiusTokens(
-                none = 0.0,
+                square = 0.0,
                 sm = 2.0,
                 md = 2.0,
                 lg = 2.0,
                 full = 9999.0,
+                none = 0.0,
             ),
             borderWidth = RaincoatTokenSet.BorderWidthTokens(
                 thin = 1.0,
@@ -2433,11 +2439,12 @@ internal object BaseThemeValues {
                 overlay = TokenShadow(layers = listOf(TokenShadowLayer(color = TokenColor(0x00000000), offsetX = 0.0, offsetY = 0.0, blur = 0.0, spread = 0.0, inset = false))),
             ),
             radius = RaincoatTokenSet.RadiusTokens(
-                none = 0.0,
+                square = 0.0,
                 sm = 2.0,
                 md = 2.0,
                 lg = 2.0,
                 full = 9999.0,
+                none = 0.0,
             ),
             borderWidth = RaincoatTokenSet.BorderWidthTokens(
                 thin = 1.0,
@@ -2819,11 +2826,12 @@ internal object BaseThemeValues {
                 overlay = TokenShadow(layers = listOf(TokenShadowLayer(color = TokenColor(0x00000000), offsetX = 0.0, offsetY = 0.0, blur = 0.0, spread = 0.0, inset = false))),
             ),
             radius = RaincoatTokenSet.RadiusTokens(
-                none = 0.0,
+                square = 0.0,
                 sm = 2.0,
                 md = 2.0,
                 lg = 2.0,
                 full = 9999.0,
+                none = 0.0,
             ),
             borderWidth = RaincoatTokenSet.BorderWidthTokens(
                 thin = 1.0,

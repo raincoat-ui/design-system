@@ -43,6 +43,7 @@ public enum class DialogSize(public val id: String) {
     /** The default width, for a short form. */
     Md("md"),
     /** A dialog with wide content, such as a table or a preview. */
+    @Deprecated("Use md, and let wide content scroll.")
     Lg("lg"),
     ;
 

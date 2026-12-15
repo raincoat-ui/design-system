@@ -28,6 +28,8 @@ parts:
           sm: A dialog with a sentence or two and a few buttons.
           md: The default width, for a short form.
           lg: A dialog with wide content, such as a table or a preview.
+        deprecated-values:
+          lg: Use md, and let wide content scroll.
   alert-dialog:
     name: AlertDialog
     summary: >-

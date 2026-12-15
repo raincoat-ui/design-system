@@ -100,11 +100,12 @@ enum InkThemeValues {
             overlay: TokenShadow(layers: [TokenShadowLayer(color: TokenColor(hex: 0x000000, alpha: 0), offsetX: 0, offsetY: 0, blur: 0, spread: 0, inset: false)])
         ),
         radius: RaincoatTokenSet.RadiusTokens(
-            none: 0,
+            square: 0,
             sm: 0,
             md: 0,
             lg: 0,
-            full: 9999
+            full: 9999,
+            none: 0
         ),
         borderWidth: RaincoatTokenSet.BorderWidthTokens(
             thin: 1,
@@ -484,11 +485,12 @@ enum InkThemeValues {
             overlay: TokenShadow(layers: [TokenShadowLayer(color: TokenColor(hex: 0x000000, alpha: 0), offsetX: 0, offsetY: 0, blur: 0, spread: 0, inset: false)])
         ),
         radius: RaincoatTokenSet.RadiusTokens(
-            none: 0,
+            square: 0,
             sm: 0,
             md: 0,
             lg: 0,
-            full: 9999
+            full: 9999,
+            none: 0
         ),
         borderWidth: RaincoatTokenSet.BorderWidthTokens(
             thin: 1,
@@ -868,11 +870,12 @@ enum InkThemeValues {
             overlay: TokenShadow(layers: [TokenShadowLayer(color: TokenColor(hex: 0x000000, alpha: 0), offsetX: 0, offsetY: 0, blur: 0, spread: 0, inset: false)])
         ),
         radius: RaincoatTokenSet.RadiusTokens(
-            none: 0,
+            square: 0,
             sm: 0,
             md: 0,
             lg: 0,
-            full: 9999
+            full: 9999,
+            none: 0
         ),
         borderWidth: RaincoatTokenSet.BorderWidthTokens(
             thin: 1,
@@ -1252,11 +1255,12 @@ enum InkThemeValues {
             overlay: TokenShadow(layers: [TokenShadowLayer(color: TokenColor(hex: 0x000000, alpha: 0), offsetX: 0, offsetY: 0, blur: 0, spread: 0, inset: false)])
         ),
         radius: RaincoatTokenSet.RadiusTokens(
-            none: 0,
+            square: 0,
             sm: 0,
             md: 0,
             lg: 0,
-            full: 9999
+            full: 9999,
+            none: 0
         ),
         borderWidth: RaincoatTokenSet.BorderWidthTokens(
             thin: 1,
@@ -1636,11 +1640,12 @@ enum InkThemeValues {
             overlay: TokenShadow(layers: [TokenShadowLayer(color: TokenColor(hex: 0x000000, alpha: 0), offsetX: 0, offsetY: 0, blur: 0, spread: 0, inset: false)])
         ),
         radius: RaincoatTokenSet.RadiusTokens(
-            none: 0,
+            square: 0,
             sm: 0,
             md: 0,
             lg: 0,
-            full: 9999
+            full: 9999,
+            none: 0
         ),
         borderWidth: RaincoatTokenSet.BorderWidthTokens(
             thin: 1,
@@ -2020,11 +2025,12 @@ enum InkThemeValues {
             overlay: TokenShadow(layers: [TokenShadowLayer(color: TokenColor(hex: 0x000000, alpha: 0), offsetX: 0, offsetY: 0, blur: 0, spread: 0, inset: false)])
         ),
         radius: RaincoatTokenSet.RadiusTokens(
-            none: 0,
+            square: 0,
             sm: 0,
             md: 0,
             lg: 0,
-            full: 9999
+            full: 9999,
+            none: 0
         ),
         borderWidth: RaincoatTokenSet.BorderWidthTokens(
             thin: 1,
@@ -2404,11 +2410,12 @@ enum InkThemeValues {
             overlay: TokenShadow(layers: [TokenShadowLayer(color: TokenColor(hex: 0x000000, alpha: 0), offsetX: 0, offsetY: 0, blur: 0, spread: 0, inset: false)])
         ),
         radius: RaincoatTokenSet.RadiusTokens(
-            none: 0,
+            square: 0,
             sm: 0,
             md: 0,
             lg: 0,
-            full: 9999
+            full: 9999,
+            none: 0
         ),
         borderWidth: RaincoatTokenSet.BorderWidthTokens(
             thin: 1,
@@ -2788,11 +2795,12 @@ enum InkThemeValues {
             overlay: TokenShadow(layers: [TokenShadowLayer(color: TokenColor(hex: 0x000000, alpha: 0), offsetX: 0, offsetY: 0, blur: 0, spread: 0, inset: false)])
         ),
         radius: RaincoatTokenSet.RadiusTokens(
-            none: 0,
+            square: 0,
             sm: 0,
             md: 0,
             lg: 0,
-            full: 9999
+            full: 9999,
+            none: 0
         ),
         borderWidth: RaincoatTokenSet.BorderWidthTokens(
             thin: 1,
