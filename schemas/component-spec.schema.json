@@ -178,6 +178,17 @@
             "minProperties": 2,
             "propertyNames": { "$ref": "#/$defs/kebab" },
             "additionalProperties": { "$ref": "#/$defs/prose" }
+          },
+          "deprecated": {
+            "description": "Marks the whole property as deprecated: a message that says what to use instead. The property is kept until the deprecation policy allows its removal (ADR 0008, ADR 0020). Examples may not use it.",
+            "$ref": "#/$defs/prose"
+          },
+          "deprecated-values": {
+            "description": "Values of the list that are deprecated, each with a message that says what to use instead. Generated code marks them on each platform. A default may not be deprecated, and examples may not use them.",
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": { "$ref": "#/$defs/kebab" },
+            "additionalProperties": { "$ref": "#/$defs/prose" }
           }
         },
         "oneOf": [{ "required": ["values"] }, { "required": ["type"] }]

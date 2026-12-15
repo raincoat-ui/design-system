@@ -39,6 +39,7 @@ import {
   shadowCell,
   swatch,
   table,
+  tokenName,
 } from "./markdown.mjs";
 import { buttonRow } from "./renditions/button.mjs";
 
@@ -129,7 +130,7 @@ const roles = roleGroups
     const rows = tokensWhere(
       (t) => t.tier === "semantic" && t.path[0] === "color" && t.path[1] === group,
     ).map((t) => [
-      code(t.id),
+      tokenName(t),
       t.description,
       ...MODES.map((mode) => colorCell(colorIn(mode, t.id))),
     ]);
@@ -225,7 +226,7 @@ const typeStyles = tokensWhere((t) => t.tier === "semantic" && isType(t, "typogr
   const family = [].concat(v.fontFamily).join(", ");
   const style = `font-family:${family};font-size:${v.fontSize.value}${v.fontSize.unit};font-weight:${v.fontWeight};line-height:${v.lineHeight}`;
   return [
-    code(t.id),
+    tokenName(t),
     t.description,
     dimension(v.fontSize),
     String(v.fontWeight),
@@ -234,7 +235,7 @@ const typeStyles = tokensWhere((t) => t.tier === "semantic" && isType(t, "typogr
   ];
 });
 const families = tokensWhere((t) => t.tier === "primitive" && isType(t, "fontFamily")).map((t) => [
-  code(t.id),
+  tokenName(t),
   [].concat(resolveToken(t.id, base)).join(", "),
   t.description,
 ]);
@@ -274,25 +275,25 @@ Vietnamese diacritics such as ${code("Ặ")} and ${code("Ễ")}.
 const bar = (px) => `<span class="rc-bar" style="inline-size:${px}px"></span>`;
 const spaceRows = tokensWhere((t) => t.tier === "semantic" && t.path[0] === "space").map((t) => {
   const v = resolveToken(t.id, base);
-  return [code(t.id), dimension(v), bar(v.value), t.description];
+  return [tokenName(t), dimension(v), bar(v.value), t.description];
 });
 const radiusRows = tokensWhere((t) => t.tier === "semantic" && t.path[0] === "radius").map((t) => {
   const v = resolveToken(t.id, base);
   return [
-    code(t.id),
+    tokenName(t),
     dimension(v),
     `<span class="rc-box" style="border-radius:${Math.min(v.value, 24)}px"></span>`,
     t.description,
   ];
 });
 const heightRows = tokensWhere((t) => t.id.startsWith("size.control.")).map((t) => [
-  code(t.id),
+  tokenName(t),
   dimension(resolveToken(t.id, base)),
   dimension(resolveToken(t.id, compact)),
   t.description,
 ]);
 const panelRows = tokensWhere((t) => t.id.startsWith("size.panel.")).map((t) => [
-  code(t.id),
+  tokenName(t),
   dimension(resolveToken(t.id, base)),
   t.description,
 ]);
@@ -301,12 +302,12 @@ const otherSizes = tokensWhere(
     t.tier === "semantic" &&
     (t.path[0] === "border-width" ||
       (t.path[0] === "size" && t.path[1] !== "control" && t.path[1] !== "panel")),
-).map((t) => [code(t.id), dimension(resolveToken(t.id, base)), t.description]);
+).map((t) => [tokenName(t), dimension(resolveToken(t.id, base)), t.description]);
 
 // Shadows: the base's, which of them a theme may change, and which themes here change them.
 const shadows = tokensWhere((t) => t.tier !== "component" && isType(t, "shadow"));
 const shadowRows = shadows.map((t) => [
-  typeof t.value === "string" ? `${code(t.id)}<br>${code(t.value)}` : code(t.id),
+  typeof t.value === "string" ? `${tokenName(t)}<br>${code(t.value)}` : tokenName(t),
   shadowCell(resolveToken(t.id, base)),
   t.description,
 ]);
@@ -378,10 +379,14 @@ ${table(["Token", "Value", "Use"], otherSizes)}
 
 const durationRows = tokensWhere((t) => t.tier === "semantic" && isType(t, "duration")).map((t) => {
   const v = resolveToken(t.id, base);
-  return [code(t.id), `${v.value}${v.unit}`, t.description];
+  return [tokenName(t), `${v.value}${v.unit}`, t.description];
 });
 const easingRows = tokensWhere((t) => t.tier === "semantic" && isType(t, "cubicBezier")).map(
-  (t) => [code(t.id), code(`cubic-bezier(${resolveToken(t.id, base).join(", ")})`), t.description],
+  (t) => [
+    tokenName(t),
+    code(`cubic-bezier(${resolveToken(t.id, base).join(", ")})`),
+    t.description,
+  ],
 );
 
 page(
@@ -695,6 +700,9 @@ async function componentPage(spec, order) {
     if (property.default !== undefined) return code(String(property.default));
     return property.required ? "Required" : "None";
   };
+  /** A description, followed by what to use instead when it is deprecated. */
+  const deprecatedNote = (text, deprecated) =>
+    deprecated ? `${text}<br>**Deprecated:** ${deprecated}` : text;
   /** The properties table and a table of each property's values, under headings of `depth`. */
   const propertyTables = (properties, depth) => [
     table(
@@ -703,7 +711,7 @@ async function componentPage(spec, order) {
         code(name),
         valuesOf(property),
         defaultOf(property),
-        property.description,
+        deprecatedNote(property.description, property.deprecated),
       ]),
     ),
     ...Object.entries(properties)
@@ -712,7 +720,10 @@ async function componentPage(spec, order) {
         ([name, property]) =>
           `${"#".repeat(depth)} ${readable(name)}\n\n${table(
             ["Value", "Use"],
-            Object.entries(property.values).map(([value, use]) => [code(value), use]),
+            Object.entries(property.values).map(([value, use]) => [
+              code(value),
+              deprecatedNote(use, property["deprecated-values"]?.[value]),
+            ]),
           )}`,
       ),
   ];
@@ -761,8 +772,8 @@ async function componentPage(spec, order) {
     : undefined;
   const tokenRows = tokensOf(spec).map((t) => [
     typeof t.value === "string" && t.value.startsWith("{")
-      ? `${code(t.id)}<br>${code(t.value)}`
-      : code(t.id),
+      ? `${tokenName(t)}<br>${code(t.value)}`
+      : tokenName(t),
     tokenValue(t.id),
     t.description,
   ]);

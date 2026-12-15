@@ -327,3 +327,12 @@ What M3 built, six components beside the Button, on three platforms:
   - On iOS, a one-line Input whose value wraps, as at the largest text size, draws its lines
     with no space between them and almost none above and below
     ([issue 69](https://github.com/raincoat-ui/design-system/issues/69)).
+
+M4 is in progress. Done so far:
+
+- **Deprecation tooling** ([ADR 0020](adr/0020-deprecation-tooling.md)). Tokens take
+  `$deprecated`, and `tokens/renames.json` keeps a renamed token's old name as a deprecated
+  alias. Component specs deprecate properties and values. Swift, Kotlin, CSS, the TypeScript
+  types, and the documentation site mark each one with its message. `pnpm deprecations:check`
+  compares the source with the release tags in CI and blocks a removal that the deprecation
+  policy does not allow yet.

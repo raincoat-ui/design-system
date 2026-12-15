@@ -105,7 +105,9 @@ versions are prereleases such as `0.1.0-next.0`, published to npm under the tag 
    `gradle.properties`. Read the changelogs.
 2. **Open the pull request**, titled `chore(release): <version>`, with the release template
    (`?template=release.md`). CI rehearses the release on it: everything is built and then
-   installed the way an app would install it.
+   installed the way an app would install it. `pnpm deprecations:check` compares the release
+   with the last one: anything removed needs a note under `docs/migrations/`, and from 1.0 must
+   have served its deprecation period ([ADR 0020](../adr/0020-deprecation-tooling.md)).
 3. **Merge it.** The `release` workflow sees a version on `main` that has no tag and publishes
    it: the Android modules to the Maven repository on GitHub Pages, the Swift package to
    `raincoat-ui/design-system-swift`, the npm packages to npmjs.com. It then creates the GitHub

@@ -121,6 +121,7 @@ export function declarations(tokens) {
       for (const [field, suffix, fieldType] of TYPOGRAPHY_FIELDS) {
         const fieldTarget = target ? null : aliasTarget(token.value[field]);
         result.push({
+          deprecated: token.deprecated,
           name: `--rc-${token.name}-${suffix}`,
           value: target
             ? reference(target, `-${suffix}`)
@@ -133,6 +134,7 @@ export function declarations(tokens) {
     } else {
       const final = cssValue(type, resolved);
       result.push({
+        deprecated: token.deprecated,
         name: `--rc-${token.name}`,
         value: target ? reference(target) : final,
         resolved: final,
@@ -142,10 +144,17 @@ export function declarations(tokens) {
   return result;
 }
 
+/** A deprecated property is marked with a comment, CSS having no marker of its own. */
+const deprecation = (message) =>
+  `/* Deprecated: ${String(message === true ? "" : message).replaceAll("*/", "* /")} */`;
+
 const block = (selector, entries, indent = "") =>
   [
     `${indent}${selector} {`,
-    ...entries.map(({ name, value }) => `${indent}  ${name}: ${value};`),
+    ...entries.flatMap(({ name, value, deprecated }) => [
+      ...(deprecated === undefined ? [] : [`${indent}  ${deprecation(deprecated)}`]),
+      `${indent}  ${name}: ${value};`,
+    ]),
     `${indent}}`,
   ].join("\n");
 

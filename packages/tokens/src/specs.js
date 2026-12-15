@@ -63,6 +63,8 @@ export function propertyGroups(spec) {
  * property's. A default that depends on another property is given as `defaultBy`:
  * {property, keyType, values: {<that property's value>: <this property's value>}}, where
  * `keyType` is "integer" for a whole number, or else the type generated for that property.
+ * `deprecated`, on the enumeration or on one of its values, is the message that says what to
+ * use instead.
  */
 export function enumerations(spec) {
   return propertyGroups(spec).flatMap(({ part, name: owner, properties }) =>
@@ -77,11 +79,13 @@ export function enumerations(spec) {
           component: owner,
           type: `${owner}${pascal(name)}`,
           description: property.description,
+          deprecated: property.deprecated,
           default: by ? undefined : property.default,
           defaultBy: by ? { property: by[0], keyType, values: by[1] } : undefined,
           values: Object.entries(property.values).map(([value, description]) => ({
             value,
             description,
+            deprecated: property["deprecated-values"]?.[value],
           })),
         };
       }),
@@ -106,6 +110,31 @@ function propertyProblems(properties, prefix) {
   const add = (name, message) => problems.push(`${prefix}${name}: ${message}`);
   for (const [name, property] of Object.entries(properties)) {
     const integer = property.type === "integer";
+    const retired = property["deprecated-values"];
+    if (property.deprecated && property.required) {
+      add(name, "a deprecated property cannot be required; make it optional first");
+    }
+    if (retired && !property.values) {
+      add(name, "only a property with a list of values has deprecated-values");
+    } else if (retired) {
+      for (const value of Object.keys(retired)) {
+        if (!Object.hasOwn(property.values, value)) {
+          add(name, `deprecated-values names "${value}", which is not one of its values`);
+        }
+      }
+      if (Object.keys(property.values).every((value) => Object.hasOwn(retired, value))) {
+        add(name, "every value is deprecated; deprecate the property instead");
+      }
+      const defaults =
+        typeof property.default === "object"
+          ? Object.values(property.default ?? {})
+          : [property.default];
+      for (const value of new Set(defaults)) {
+        if (Object.hasOwn(retired, value)) {
+          add(name, `the default "${value}" is deprecated; make what replaces it the default`);
+        }
+      }
+    }
     for (const field of ["minimum", "maximum", "required"]) {
       if (!integer && property[field] !== undefined) {
         add(name, `only a whole number has "${field}"`);
@@ -278,6 +307,12 @@ export function lintSpecs(
         const property = properties[name];
         if (!property) {
           add(`${where}: "${name}" is not a property`);
+        } else if (property.deprecated) {
+          add(`${where}: ${name} is deprecated (${property.deprecated}), so examples leave it out`);
+        } else if (Object.hasOwn(property["deprecated-values"] ?? {}, value)) {
+          add(
+            `${where}: "${value}" of ${name} is deprecated (${property["deprecated-values"][value]}), so examples leave it out`,
+          );
         } else if (property.values && !Object.hasOwn(property.values, value)) {
           add(`${where}: "${value}" is not a value of ${name}`);
         } else if (property.type === "boolean" && typeof value !== "boolean") {

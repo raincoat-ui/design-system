@@ -22,6 +22,7 @@
     "tokens:lint": "node packages/tokens/src/cli.js lint",
     "tokens:contrast": "node packages/tokens/src/cli.js contrast",
     "tokens:build": "node packages/tokens/src/cli.js build",
+    "deprecations:check": "node tools/deprecation/check.mjs",
     "web:typecheck": "pnpm --filter @raincoat-ui/react typecheck",
     "web:build": "pnpm --filter @raincoat-ui/react build",
     "web:test": "pnpm --filter @raincoat-ui/react test",
@@ -37,7 +38,7 @@
     "changeset": "changeset",
     "release:version": "changeset version && node tools/release/sync-versions.mjs && biome check --write .",
     "release:stage": "node tools/release/stage.mjs",
-    "validate": "pnpm lint && pnpm test && pnpm tokens:lint && pnpm tokens:contrast && pnpm tokens:build --check && pnpm licenses:render --check && pnpm licenses:assets && pnpm licenses:check"
+    "validate": "pnpm lint && pnpm test && pnpm tokens:lint && pnpm tokens:contrast && pnpm tokens:build --check && pnpm deprecations:check && pnpm licenses:render --check && pnpm licenses:assets && pnpm licenses:check"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
