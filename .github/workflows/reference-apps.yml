@@ -174,27 +174,14 @@ jobs:
           persist-credentials: false
       - name: Verify the Gradle wrapper
         run: sha256sum --check gradle/wrapper/gradle-wrapper.jar.sha256
-      # actions/cache never updates an entry it restored by its exact key, so a cache that lacked
-      # a download kept lacking it. The key ends in the run, and the job saves a new entry only
-      # when the build downloaded something the cache lacked (tools/ci/gradle-cache.sh).
-      - name: Name the Gradle cache
-        id: gradle-cache-key
-        env:
-          BUILD_FILES: ${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts') }}
-        run: echo "prefix=gradle-emulator-v2-${RUNNER_OS}-${BUILD_FILES}" >> "$GITHUB_OUTPUT"
-      - name: Restore Gradle downloads
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Cache Gradle downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ steps.gradle-cache-key.outputs.prefix }}-${{ github.run_id }}
-          restore-keys: |
-            ${{ steps.gradle-cache-key.outputs.prefix }}-
-            gradle-emulator-v2-${{ runner.os }}-
-            gradle-emulator-${{ runner.os }}-
-      - name: Note what the Gradle cache holds
-        run: bash tools/ci/gradle-cache.sh before
+          key: gradle-emulator-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts') }}
+          restore-keys: gradle-emulator-${{ runner.os }}-
       # The emulator needs hardware acceleration, which the runner allows once KVM is opened up.
       - name: Let the emulator use KVM
         run: |
@@ -208,7 +195,7 @@ jobs:
         if: inputs.tree
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
-          ./gradlew publishAllPublicationsToStagingRepository --no-daemon --console=plain --quiet
+          ./gradlew publishAllPublicationsToStagingRepository --no-daemon --console=plain --quiet --stacktrace
       - name: Set up Node.js
         if: ${{ !inputs.tree }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -236,18 +223,6 @@ jobs:
           # A phone-sized screen, so that the first sections of the app fit without scrolling.
           profile: pixel_6
           script: JAVA_HOME="$JAVA_HOME_21_X64" ./gradlew -p apps/reference-android connectedDebugAndroidTest "-PraincoatTheme=$RAINCOAT_THEME" --no-daemon --console=plain --stacktrace
-      - name: List what the build downloaded
-        id: gradle-downloads
-        if: ${{ !cancelled() }}
-        run: bash tools/ci/gradle-cache.sh after
-      - name: Save the Gradle cache
-        if: ${{ !cancelled() && steps.gradle-downloads.outputs.changed == 'true' }}
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-          key: ${{ steps.gradle-cache-key.outputs.prefix }}-${{ steps.gradle-downloads.outputs.id }}
       - name: Keep the test report when a test fails
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
