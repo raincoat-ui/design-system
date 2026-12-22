@@ -281,6 +281,11 @@
             // token's height, unless the text is enlarged, when the field grows instead. The text
             // field is centered in it, whatever its own height on the platform.
             let line = max(CGFloat(measurements.height), value.lineHeight + 2 * paddingBlock)
+            // The space above and below text that wraps in a one-line field, which puts its first
+            // line where the text field's one line is.
+            let wrappedPadding = (line - value.lineHeight) / 2 + value.halfLeading
+            // A text field keeps its value on one line. A read-only value is text, which wraps.
+            let wraps = isMultiline || isReadOnly
             // Icons grow with the text.
             let iconSize = measurements.iconSize * textScale
             let shape = RoundedRectangle(cornerRadius: input.radius, style: .continuous)
@@ -290,8 +295,8 @@
             let area = FieldArea(
                 leading: paddingInline + (leadingIcon == nil ? 0 : iconSize + CGFloat(input.gap)),
                 trailing: paddingInline,
-                height: isMultiline ? nil : line,
-                paddingBlock: paddingBlock,
+                height: wraps ? nil : line,
+                paddingBlock: isMultiline ? paddingBlock : wrappedPadding,
                 minimum: target,
                 isRightToLeft: direction == .rightToLeft
             )
@@ -322,7 +327,7 @@
                             .foregroundStyle(Color(colors.placeholder))
                             .lineLimit(nil)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.vertical, (line - value.lineHeight) / 2 + value.halfLeading)
+                            .padding(.vertical, wrappedPadding)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .allowsHitTesting(false)
                             .accessibilityHidden(true)
@@ -334,14 +339,14 @@
                         .contentShape(.accessibility, area)
                         .font(value.font)
                         .tracking(value.tracking)
-                        // Space between lines brings them to the token's line height. A one-line
-                        // field has one line, and its height comes from the field.
-                        .lineSpacing(isMultiline ? value.lineSpacing : 0)
+                        // Space between lines brings them to the token's line height. A text
+                        // field of one line has none, and its height comes from the field.
+                        .lineSpacing(wraps ? value.lineSpacing : 0)
                         .foregroundStyle(Color(colors.foreground))
+                        .padding(.vertical, isMultiline ? paddingBlock : isReadOnly ? wrappedPadding : 0)
                         // The text field keeps its own height, centered in the field's line, so
                         // that it grows with its text.
                         .frame(maxWidth: .infinity, minHeight: isMultiline ? nil : line, alignment: .leading)
-                        .padding(.vertical, isMultiline ? paddingBlock : 0)
                 }
             }
             .padding(.horizontal, paddingInline)
@@ -374,8 +379,9 @@
         /// included.
         let leading: CGFloat
         let trailing: CGFloat
-        /// Height of a one-line field's box, which is centered on the text field. Nil for a
-        /// multi-line field, whose box is the text field and the space above and below it.
+        /// Height of a one-line field's box, which is centered on the text field. Nil when the
+        /// value wraps, as in a multi-line or read-only field: the box is then the text and the
+        /// space above and below it.
         let height: CGFloat?
         let paddingBlock: CGFloat
         let minimum: CGFloat
