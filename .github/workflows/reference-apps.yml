@@ -181,7 +181,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-emulator-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts') }}
+          key: gradle-emulator-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
           restore-keys: gradle-emulator-${{ runner.os }}-
       # The emulator needs hardware acceleration, which the runner allows once KVM is opened up.
       - name: Let the emulator use KVM

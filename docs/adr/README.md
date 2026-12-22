@@ -28,5 +28,6 @@ Versions and licenses quoted in these records were verified on the date of the r
 | [0019](0019-visual-snapshots.md)                  | Visual snapshots: one matrix from the specs, baselines recorded in CI       |
 | [0021](0021-reproducible-builds.md)               | Building the same commit again gives the same release, byte for byte        |
 | [0022](0022-size-budgets.md)                      | Performance budgets are size budgets, for each component                    |
+| [0023](0023-gradle-dependencies.md)               | Gradle's dependencies are locked, checked, license-gated, and scanned       |
 
 To add one, copy `0000-template.md`.

@@ -1,4 +1,5 @@
-# Reviewed adjustments to what the license gate sees. Both lists start empty.
+# Reviewed adjustments to what the license gate sees. An npm package is named as npm names it, and
+# a Gradle one group:artifact.
 #
 # corrections: a package whose published license metadata is missing or wrong.
 #   - package: name            # or name@version
@@ -12,7 +13,23 @@
 #     approved: 2026-11-14     # date of the review
 #     review-by: 2027-05-14    # the gate fails again after this date
 version: 1
-corrections: []
+corrections:
+  # Its POM says "BSD style" and "Public Domain". The license text is the MIT License.
+  - package: net.sf.kxml:kxml2@2.3.0
+    license: MIT
+    evidence: https://github.com/stefanhaustein/kxml2/blob/master/license.txt
+  # Its POM lists the licenses of the whole Checker Framework. The annotations, which are all that
+  # this artifact holds, are under the MIT License.
+  - package: org.checkerframework:checker-compat-qual@2.5.5
+    license: MIT
+    evidence: https://github.com/typetools/checker-framework/blob/checker-framework-2.5.5/LICENSE.txt
+  # A choice of two: "You can freely decide which license you want to apply to the project."
+  - package: net.java.dev.jna:jna
+    license: LGPL-2.1-or-later OR Apache-2.0
+    evidence: https://github.com/java-native-access/jna/blob/master/LICENSE
+  - package: net.java.dev.jna:jna-platform
+    license: LGPL-2.1-or-later OR Apache-2.0
+    evidence: https://github.com/java-native-access/jna/blob/master/LICENSE
 exceptions:
   # mdn-data is a table of CSS property definitions published by Mozilla under CC0-1.0, a
   # public-domain dedication that the OSI has not approved. It reaches us through Astro
@@ -39,3 +56,39 @@ exceptions:
     reason: Browser-support data required by Next.js to build the Next.js reference app; build-time only, never shipped.
     approved: 2026-11-20
     review-by: 2027-05-20
+  # The rest are what the Android build and its tests bring. None of them reaches an app that uses
+  # Raincoat: what ships with the modules is checked against "ship" by `./gradlew licensee`. All
+  # but JDOM's are OSI-approved licenses that nothing else here needs, so they are excepted one by
+  # one rather than allowed for everything.
+  #
+  # JUnit 4 (EPL-1.0) is what Compose's own test library is written for.
+  - package: junit:junit@4.13.2
+    scope: dev
+    reason: The test runner that Compose's and Robolectric's test libraries require; tests only, EPL-1.0.
+    approved: 2026-12-22
+    review-by: 2027-06-22
+  # ICU (Unicode-3.0) and the javax annotations (CDDL-1.0, or GPL-2.0 with the classpath exception)
+  # come with Robolectric, which runs the Compose tests without an emulator.
+  - package: com.ibm.icu:icu4j@79.1
+    scope: dev
+    reason: Unicode data and text layout that Robolectric requires; tests only, Unicode-3.0.
+    approved: 2026-12-22
+    review-by: 2027-06-22
+  - package: javax.annotation:javax.annotation-api@1.3.2
+    scope: dev
+    reason: Annotations that Robolectric requires; tests only, CDDL-1.0 or GPL-2.0 with the classpath exception.
+    approved: 2026-12-22
+    review-by: 2027-06-22
+  # These two come with the Android Gradle plugin, without which an Android library cannot be
+  # built. JDOM's license is the 3-clause BSD license with one more clause, that a product derived
+  # from it is not called JDOM; it has no SPDX identifier.
+  - package: com.googlecode.juniversalchardet:juniversalchardet@1.0.3
+    scope: dev
+    reason: Character set detection that the Android Gradle plugin requires; build-time only, MPL-1.1.
+    approved: 2026-12-22
+    review-by: 2027-06-22
+  - package: org.jdom:jdom2@2.0.6.1
+    scope: dev
+    reason: XML library that the Android Gradle plugin requires; build-time only, a BSD-style license.
+    approved: 2026-12-22
+    review-by: 2027-06-22

@@ -31,6 +31,8 @@
     "docs:build": "pnpm --filter @raincoat-ui/docs build",
     "docs:dev": "pnpm --filter @raincoat-ui/docs dev",
     "budgets:check": "node tools/budgets/check.mjs",
+    "gradle:lock": "node tools/gradle/lock.mjs",
+    "gradle:scan": "node tools/gradle/scan.mjs",
     "licenses:check": "node tools/license-gate/check.mjs",
     "licenses:render": "node tools/license-gate/render-allowlist.mjs",
     "licenses:assets": "node tools/license-gate/assets.mjs",

@@ -183,6 +183,10 @@ Versions are pinned exactly, and versions published less than seven days ago are
 Raincoat's own `@raincoat-ui` packages, which the reference apps install as soon as a release is
 published.
 
+After changing a Gradle dependency, run `pnpm gradle:lock`. It records the versions, checksums, and
+licenses that the Gradle builds are checked against
+([record 0023](docs/adr/0023-gradle-dependencies.md)).
+
 ## Borrowing from other design systems
 
 Compare against the systems in [docs/research/prior-art.md](docs/research/prior-art.md), and

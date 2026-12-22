@@ -1,3 +1,10 @@
+// Every dependency, of the modules and of the build itself, is locked to the versions in the
+// lockfiles (gradle.lockfile and buildscript-gradle.lockfile). After changing one, run
+// `pnpm gradle:lock`. See docs/adr/0023-gradle-dependencies.md.
+buildscript {
+    configurations.classpath { resolutionStrategy.activateDependencyLocking() }
+}
+
 plugins {
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.kotlin.jvm) apply false
@@ -5,9 +12,37 @@ plugins {
     alias(libs.plugins.licensee) apply false
 }
 
+// The Android build uses one native tool, aapt2, which has a file for each operating system. A build
+// downloads only its own, so `pnpm gradle:lock` runs this to have the checksums of all three in
+// gradle/verification-metadata.xml, wherever it is run.
+tasks.register("resolveToolsForEveryPlatform") {
+    // The version that the Android plugin brings, by the library that has the same one.
+    val version = buildscript.configurations.named("classpath").map { classpath ->
+        classpath.incoming.resolutionResult.allComponents
+            .mapNotNull { it.moduleVersion }
+            .single { it.group == "com.android.tools.build" && it.name == "aapt2-proto" }
+            .version
+    }
+    val tools = listOf("linux", "osx", "windows").map { system ->
+        configurations.detachedConfiguration().apply {
+            isTransitive = false
+            dependencies.addLater(
+                version.map { project.dependencies.create("com.android.tools.build:aapt2:$it:$system@jar") },
+            )
+        }
+    }
+    inputs.files(tools).withPropertyName("tools").withNormalizer(ClasspathNormalizer::class)
+    doLast { inputs.files.forEach { logger.lifecycle(it.name) } }
+}
+
 // What every published module shares: where a release is staged, and the facts about the
 // project in each module's POM. A module opts in by applying the maven-publish plugin.
 subprojects {
+    dependencyLocking {
+        lockAllConfigurations()
+        lockMode.set(LockMode.STRICT)
+    }
+
     // Every JAR carries the license text and the notices.
     tasks.withType<Jar>().configureEach {
         metaInf { from(rootProject.files("LICENSE", "NOTICE")) }

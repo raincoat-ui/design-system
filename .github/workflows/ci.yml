@@ -107,8 +107,11 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
-      - name: Scan the lockfile for known vulnerabilities
+      - name: Scan the npm packages for known vulnerabilities
         run: node tools/ci/run-tool.mjs osv-scanner scan source --config osv-scanner.toml --lockfile pnpm-lock.yaml
+      - name: Scan what the Gradle builds download for known vulnerabilities
+        if: ${{ !cancelled() }}
+        run: node tools/gradle/scan.mjs
 
   swift-linux:
     name: swift tokens (linux)
@@ -158,6 +161,19 @@ jobs:
       # Each theme is a product an app can link alone.
       - name: Build each theme product on its own
         run: node tools/release/consumers/themes-alone.mjs --swift build/release/design-system-swift
+      # What the package adds to an app, against specs/budgets.yaml. The check reads that file with
+      # a package of this repository, which nothing before here needs.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check the size budgets
+        run: node tools/budgets/check.mjs ios
 
   kotlin:
     name: android modules
@@ -183,7 +199,7 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
-          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
           restore-keys: gradle-${{ runner.os }}-
       # The token and theme modules are plain Kotlin. The Compose components are an Android
       # library, built with the Android SDK that the runner provides, and their tests run on
@@ -401,7 +417,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
           restore-keys: gradle-${{ runner.os }}-
       # As in the Android jobs, Gradle runs offline when the cache matched the build files exactly.
       # Here the scripts below start it, so a script of Gradle's own sets it for every run.

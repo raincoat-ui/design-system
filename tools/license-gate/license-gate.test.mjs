@@ -7,6 +7,13 @@ import {
   mergeManifests,
   needsEntry,
 } from "./assets-lib.mjs";
+import {
+  componentsWithCode,
+  declaredLicenses,
+  gradleRows,
+  recordProblems,
+  spdx,
+} from "./gradle.mjs";
 import { evaluate, flattenReport, resolveAllowlist } from "./lib.mjs";
 import { isAllowed, parse } from "./spdx.mjs";
 
@@ -201,4 +208,95 @@ test("assets: a theme lists its own files, relative to its directory, and only i
     { id: "ink", manifest: { assets: [{ ...own.assets[0], path: "../fern/fonts/*.woff2" }] } },
   ]);
   assert.match(escaping.problems[0], /relative to the theme's directory/);
+});
+
+// What the Gradle builds download
+
+const metadata = `<verification-metadata><components>
+  <component group="junit" name="junit" version="4.13.2">
+    <artifact name="junit-4.13.2.jar"><sha256 value="1"/></artifact>
+    <artifact name="junit-4.13.2.pom"><sha256 value="2"/></artifact>
+  </component>
+  <component group="androidx.activity" name="activity" version="1.7.0">
+    <artifact name="activity-1.7.0.aar"><sha256 value="3"/></artifact>
+    <artifact name="activity-1.7.0.module"><sha256 value="4"/></artifact>
+  </component>
+  <component group="com.squareup" name="parent" version="1">
+    <artifact name="parent-1.pom"><sha256 value="5"/></artifact>
+  </component>
+</components></verification-metadata>`;
+
+test("gradle: a component with code is checked, and one that only describes others is not", () => {
+  assert.deepEqual(
+    componentsWithCode(metadata).map(({ group, name, version }) => `${group}:${name}:${version}`),
+    ["junit:junit:4.13.2", "androidx.activity:activity:1.7.0"],
+  );
+});
+
+test("gradle: a license comes from the POM, or from the nearest parent that declares one", () => {
+  const poms = {
+    child:
+      "<project><parent><groupId>g</groupId><artifactId>parent</artifactId><version>1</version></parent></project>",
+    parent: `<project><!-- <licenses><license><name>GPL</name></license></licenses> -->
+      <licenses><license><name>The Apache License,
+        Version 2.0</name><url>https://example.org/a?b&amp;c</url></license></licenses></project>`,
+    bare: "<project><name>MIT</name></project>",
+  };
+  const pom = ({ name }) => poms[name];
+  assert.deepEqual(declaredLicenses({ group: "g", name: "child", version: "1" }, pom), [
+    { name: "The Apache License, Version 2.0", url: "https://example.org/a?b&c" },
+  ]);
+  assert.deepEqual(declaredLicenses({ group: "g", name: "bare", version: "1" }, pom), []);
+  assert.throws(
+    () => declaredLicenses({ group: "g", name: "missing", version: "1" }, pom),
+    /the POM of g:missing:1 is not in Gradle's cache/,
+  );
+});
+
+test("gradle: the ways POMs name a license are known, and only whole names", () => {
+  for (const [name, id] of [
+    ["The Apache Software License, Version 2.0", "Apache-2.0"],
+    ["Apache License V2.0", "Apache-2.0"],
+    ["Apache 2", "Apache-2.0"],
+    ["Apache-2.0", "Apache-2.0"],
+    ["The MIT License", "MIT"],
+    ["EDL 1.0", "BSD-3-Clause"],
+    ["Eclipse Public License v2.0", "EPL-2.0"],
+  ]) {
+    assert.equal(spdx({ name, url: "" }), id, name);
+  }
+  for (const name of [
+    "Similar to Apache License but with the acknowledgment clause removed",
+    "Apache License, Version 1.1",
+    "Eclipse Public License 1.0",
+    "GNU General Public License, version 2 (GPL2), with the classpath exception",
+  ]) {
+    assert.equal(spdx({ name, url: "" }), name);
+  }
+});
+
+test("gradle: every license of a component must be allowed, and none declared is not", () => {
+  const apache = { name: "Apache License, Version 2.0", url: "" };
+  const { violations } = evaluate({
+    rows: gradleRows({
+      "g:one:1": [apache],
+      "g:both:1": [{ name: "LGPL, version 2.1", url: "" }, apache],
+      "g:none:1": [],
+    }),
+    scope: "dev",
+    allowlist,
+    curations: noCurations,
+    today,
+  });
+  assert.deepEqual(
+    violations.map(({ name }) => name),
+    ["g:both", "g:none"],
+  );
+});
+
+test("gradle: the record of licenses and the checksums name the same components", () => {
+  assert.deepEqual(
+    recordProblems({ "junit:junit:4.13.2": [], "gone:gone:1": [] }, componentsWithCode(metadata)),
+    ["androidx.activity:activity:1.7.0 is not in it", "gone:gone:1 is no longer used"],
+  );
 });
