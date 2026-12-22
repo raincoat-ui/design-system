@@ -6,15 +6,28 @@ import androidx.activity.compose.setContent
 import io.github.raincoatui.ui.RaincoatTheme
 
 /**
- * The reference app's only screen for now: the Button in the states of its spec, in the theme
- * the app was built with (appTheme, written by the build).
+ * The reference app, in the theme it was built with (appTheme, written by the build). It shows one
+ * component's screen: the Button's, unless another is named as the app is started, which is how a
+ * person gets to it (docs/maintaining/accessibility-audit.md). The tests open each screen's own
+ * activity instead.
+ *
+ *     adb shell am start -S -n io.github.raincoatui.reference/.MainActivity -e screen dialog
  */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val screen = intent.getStringExtra("screen")
         setContent {
             RaincoatTheme(theme = appTheme) {
-                ButtonScreen()
+                when (screen) {
+                    "typography" -> TypographyScreen()
+                    "dialog" -> DialogScreen()
+                    "card" -> CardScreen()
+                    "tabs" -> TabsScreen()
+                    "input" -> InputScreen()
+                    "toast" -> ToastScreen()
+                    else -> ButtonScreen()
+                }
             }
         }
     }

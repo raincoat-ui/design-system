@@ -28,6 +28,7 @@ import { add, artifacts, metadata, restamp } from "./maven-repo.mjs";
 import { entries, notes } from "./notes.mjs";
 import { promisedFiles, tarballProblems } from "./pack-npm.mjs";
 import { differences, digests } from "./reproduce.mjs";
+import { npmSteps, withdrawnNotes } from "./rollback.mjs";
 import { bom, mavenComponents, npmComponents } from "./sbom.mjs";
 import { archiveMirror, writeMirror } from "./swift-mirror.mjs";
 import {
@@ -723,4 +724,45 @@ test("the iOS app is pointed at the Swift mirror, at exactly the version, and no
     () => projectWithMirror(project.replaceAll("../../packages/ios", "../Elsewhere"), "0.1.0"),
     /should refer to \.\.\/\.\.\/packages\/ios/,
   );
+});
+
+// Rolling back
+
+const onNpm = (name, tags, ...versions) => ({ name, tags, versions });
+
+test("rollback: every tag on the bad version goes back, and the bad version is deprecated", () => {
+  const steps = npmSteps({
+    bad: "1.1.0",
+    good: "1.0.0",
+    reason: "Buttons cannot be pressed.",
+    packages: [onNpm("react", { latest: "1.1.0", next: "1.1.0", old: "0.9.0" }, "1.0.0", "1.1.0")],
+  });
+  assert.deepEqual(steps, [
+    ["dist-tag", "add", "react@1.0.0", "latest"],
+    ["dist-tag", "add", "react@1.0.0", "next"],
+    ["deprecate", "react@1.1.0", "Buttons cannot be pressed. Use 1.0.0 instead."],
+  ]);
+});
+
+test("rollback: a package that is new in the bad version has nothing to go back to", () => {
+  const steps = npmSteps({
+    bad: "1.1.0",
+    good: "1.0.0",
+    reason: "It is broken.",
+    packages: [
+      onNpm("theme-new", { latest: "1.1.0" }, "1.1.0"),
+      onNpm("never-published", { latest: "1.0.0" }, "1.0.0"),
+    ],
+  });
+  assert.deepEqual(steps, [["deprecate", "theme-new@1.1.0", "It is broken."]]);
+});
+
+test("rollback: the notes say it once, however often it is run, and keep the rest", () => {
+  const notes = "> This is a prerelease.\n\n## Changes\n";
+  const once = withdrawnNotes({ notes, good: "1.0.0", reason: "It is broken." });
+  assert.equal(
+    once,
+    `> [!CAUTION]\n> Do not use this release. It is broken. Use 1.0.0 instead.\n\n${notes}`,
+  );
+  assert.equal(withdrawnNotes({ notes: once, good: "1.0.0", reason: "It is broken." }), once);
 });
