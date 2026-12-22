@@ -31,3 +31,10 @@ allowBuilds:
   # @parcel/watcher (the Tailwind CLI's file watcher) ships prebuilt binaries as optional
   # dependencies; its install script only compiles from source when asked to.
   "@parcel/watcher": false
+
+# Security fixes that the dependents' own ranges don't allow yet. Remove each one once the
+# dependent accepts the fixed version.
+overrides:
+  # svgo 4.1.0 and css-select 6 (docs site, via Astro) ask for css-what ^7, but only 8.1.0 fixes
+  # GHSA-2xp8-p559-r942, GHSA-4x64-245j-54h4 and GHSA-9j36-46c5-8qff.
+  "css-what@7": "8.1.0"
