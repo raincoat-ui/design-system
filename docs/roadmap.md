@@ -319,11 +319,11 @@ What M3 built, six components beside the Button, on three platforms:
     so a pixel capture could show only the window's background, and one Android test failed
     now and then. Every capture now redraws the window first
     ([pull request 63](https://github.com/raincoat-ui/design-system/pull/63)).
-- **Two known limitations, not fixed in M3:**
-  - On the web, a toast shown while a dialog or sheet is open appears above it. On iOS and
-    Android it appears on the screen behind, where the dialog covers it. The Toast guidelines
-    say how to avoid it, and the fix, with an amendment to RFC 0008, is planned for M4
+- **Two known limitations, not fixed in M3** and fixed since:
+  - On iOS and Android, a toast shown while a dialog or sheet was open appeared on the screen
+    behind, where the dialog covered it. It now appears above the dialog, as on the web, and
+    RFC 0008 has an amendment that says how
     ([issue 68](https://github.com/raincoat-ui/design-system/issues/68)).
-  - On iOS, a one-line Input whose value wraps, as at the largest text size, draws its lines
-    with no space between them and almost none above and below
+  - On iOS, a one-line Input whose value wraps, as at the largest text size, drew its lines with
+    no space between them and almost none above and below
     ([issue 69](https://github.com/raincoat-ui/design-system/issues/69)).

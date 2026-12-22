@@ -4,7 +4,8 @@ import SwiftUI
 /// The Toast in the states of its spec, shown the way an app shows them: from buttons, inside a
 /// toast host. The screen keeps a bar of its own at the bottom, declared as a safe area inset
 /// outside the host, so the toasts sit above it, a search field, to bring up the keyboard, and a
-/// dialog that shows a toast while it stays open. An action writes its name in the line at the top, which is how the UI tests see that it ran.
+/// dialog that shows a toast while it stays open. An action writes its name in the line at the top,
+/// which is how the UI tests see that it ran.
 struct ToastScreen: View {
     @State private var lastAction = "Nothing yet"
 
