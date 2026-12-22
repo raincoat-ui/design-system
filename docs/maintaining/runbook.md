@@ -12,6 +12,7 @@ Done once, after the local bootstrap commit has been reviewed.
    ```sh
    gh repo create raincoat-ui/design-system --public --source . --remote origin --push
    ```
+
 2. Apply the repository settings and rulesets kept in this repo:
 
    ```sh
@@ -21,6 +22,7 @@ Done once, after the local bootstrap commit has been reviewed.
    This allows only squash merges, requires sign-off on web commits, turns on Dependabot alerts,
    secret scanning with push protection, and private vulnerability reporting, and creates the
    `main` and `release-tags` rulesets from `.github/rulesets/`.
+
 3. Prove the gate works. Each of these must be refused:
    - a direct `git push` to `main`;
    - merging a pull request whose `ci-gate` check is red.
@@ -165,6 +167,24 @@ A new theme is a new package name on npm, `@raincoat-ui/theme-<id>`, and needs t
 first time a release includes it. So did `@raincoat-ui/tokens`, the token build, when milestone 2
 made it public. The Maven repository and the Swift mirror need nothing: a new module or product
 is published with the rest.
+
+### Building a published release again
+
+A release can be rebuilt from its tag, and what the build gives is what the registries serve,
+byte for byte ([ADR 0021](../adr/0021-reproducible-builds.md)). This is how to check that a
+published file comes from the source it names:
+
+```sh
+git clone --branch v<version> https://github.com/raincoat-ui/design-system && cd design-system
+pnpm install --frozen-lockfile
+node tools/release/stage.mjs
+sha256sum build/release/npm/*.tgz
+```
+
+Compare with the files on npm (`npm view @raincoat-ui/react@<version> dist.integrity` is their
+SHA-512) and in the Maven repository. It needs Java 21 and the Android SDK. On Linux the
+Swift archive attached to the GitHub release matches too, from the first version after
+0.1.0-next.5.
 
 ### Rolling back
 

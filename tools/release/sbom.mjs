@@ -16,6 +16,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { flattenReport } from "../license-gate/lib.mjs";
 import {
+  commitTime,
   MAVEN_ARTIFACTS,
   MAVEN_GROUP,
   NPM_PACKAGES,
@@ -115,19 +116,6 @@ function licenseeReports() {
   });
 }
 
-/** The time of the commit being released, so that the file does not change between builds. */
-function commitTimestamp() {
-  const epoch = process.env.SOURCE_DATE_EPOCH;
-  if (epoch) return new Date(Number(epoch) * 1000).toISOString();
-  const result = spawnSync("git", ["log", "-1", "--format=%cI"], {
-    cwd: repoRoot,
-    encoding: "utf8",
-  });
-  const committed = new Date(result.stdout.trim());
-  // Outside a git checkout there is no commit to take the time from.
-  return (Number.isNaN(committed.getTime()) ? new Date() : committed).toISOString();
-}
-
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const out = process.argv[2];
   if (!out) {
@@ -169,7 +157,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     },
   ];
   const dependencies = [...npmComponents(shippedNpmRows()), ...mavenComponents(licenseeReports())];
-  const document = bom({ version, timestamp: commitTimestamp(), published, dependencies });
+  const document = bom({ version, timestamp: commitTime().toISOString(), published, dependencies });
   mkdirSync(dirname(resolve(out)), { recursive: true });
   writeFileSync(out, `${JSON.stringify(document, null, 2)}\n`);
   console.log(

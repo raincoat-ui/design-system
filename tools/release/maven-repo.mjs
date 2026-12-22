@@ -71,6 +71,19 @@ function writeWithChecksums(file, content) {
 }
 
 /**
+ * Rewrites the metadata of every artifact in `repository` as of `now`. Gradle writes the time of
+ * the build into it, so a staged repository would differ each time it is built.
+ */
+export function restamp(repository, now) {
+  for (const { group, artifact, dir, versions } of artifacts(repository)) {
+    writeWithChecksums(
+      join(dir, "maven-metadata.xml"),
+      metadata({ group, artifact, versions, now }),
+    );
+  }
+}
+
+/**
  * Copies every staged version into the repository and rewrites the metadata.
  * @returns {{coordinates: string, status: "added" | "kept"}[]}
  */
