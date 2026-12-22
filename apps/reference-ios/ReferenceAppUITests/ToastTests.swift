@@ -89,6 +89,38 @@ final class ToastTests: ReferenceAppTestCase {
         XCTAssertTrue(message.waitForNonExistence(timeout: 5))
     }
 
+    /// RFC 0008, amended: a toast shown while a dialog is open is drawn in it, where it can be
+    /// used, and it is the screen's once the dialog closes.
+    @MainActor
+    func testAToastShownFromADialogIsInItAndStaysWhenTheDialogCloses() {
+        let app = launch()
+        app.buttons["Edit address"].tap()
+        let save = app.buttons["Save draft"]
+        XCTAssertTrue(save.waitForExistence(timeout: 10))
+        save.tap()
+        let undo = app.buttons["Undo"]
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        XCTAssertTrue(undo.isHittable)
+
+        // A swipe down on the toast closes the toast, and not the dialog's sheet.
+        let message = app.staticTexts["Draft saved"]
+        let start = message.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: target * 2)))
+        XCTAssertTrue(message.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(save.isHittable)
+
+        // Shown again, it is still there, on the screen, after a swipe closes the dialog.
+        save.tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        let title = app.staticTexts["Address"]
+        let handle = title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        handle.press(forDuration: 0.1, thenDragTo: handle.withOffset(CGVector(dx: 0, dy: 600)))
+        XCTAssertTrue(save.waitForNonExistence(timeout: 10))
+        XCTAssertTrue(undo.waitForExistence(timeout: 5))
+        undo.tap()
+        XCTAssertEqual(app.staticTexts["last-action"].label, "Last action: Undo draft")
+    }
+
     @MainActor
     func testTheToastSitsAboveTheAppsBottomBarAndItsButtonsAreLargeEnoughToTouch() {
         let app = launch()

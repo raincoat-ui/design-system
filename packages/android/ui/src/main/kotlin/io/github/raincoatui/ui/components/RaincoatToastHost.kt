@@ -31,7 +31,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -57,6 +59,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.AccessibilityManager
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.liveRegion
@@ -159,6 +162,29 @@ internal class ToastData(
     val closeLabel: String?,
     private val continuation: CancellableContinuation<RaincoatToastResult>,
 ) {
+    private var hovered by mutableStateOf(false)
+    private var focused by mutableStateOf(false)
+    private var announcedIn: Any? = null
+
+    /** Whether a pointer over the toast, or keyboard focus in it, stops its timer. */
+    val isPaused: Boolean get() = hovered || focused
+
+    fun setPaused(reason: ToastPause, paused: Boolean) {
+        when (reason) {
+            ToastPause.Hover -> hovered = paused
+            ToastPause.Focus -> focused = paused
+        }
+    }
+
+    /**
+     * Whether the toast is announced where it is drawn: only in the first place, so that TalkBack
+     * does not say it again when a dialog opens or closes and it moves.
+     */
+    fun isAnnouncedIn(place: Any): Boolean {
+        if (announcedIn == null) announcedIn = place
+        return announcedIn === place
+    }
+
     fun close(result: RaincoatToastResult) {
         if (continuation.isActive) continuation.resume(result)
     }
@@ -205,19 +231,20 @@ internal enum class ToastPause {
  * 6 seconds, or the person's accessibility timeout ("Time to take action") when that is longer.
  * The time stops while a mouse pointer is over the toast, while keyboard focus is in it, and while
  * the app is in the background. A swipe down closes it.
+ *
+ * While a [RaincoatDialog] or a [RaincoatSheet] of the same [RaincoatTheme][io.github.raincoatui.ui.RaincoatTheme]
+ * is open, the toast is drawn over it, at the bottom center of the window. A toast shown before it
+ * opened moves there, and back once it closes, with the time it has left.
  */
 @Composable
 public fun RaincoatToastHost(state: RaincoatToastHostState, modifier: Modifier = Modifier) {
-    val toast = LocalRaincoatTokens.current.toast
     val current = state.current
 
-    // What stops the timer of the toast on the screen. Each toast starts without a pause of its
-    // own; the app's being in the background holds for all of them.
-    var hovered by remember(current) { mutableStateOf(false) }
-    var focused by remember(current) { mutableStateOf(false) }
+    // What stops the timer of the toast on the screen. Each toast has pauses of its own; the app's
+    // being in the background holds for all of them.
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val inBackground = !lifecycle.isAtLeast(Lifecycle.State.STARTED)
-    val paused by rememberUpdatedState(hovered || focused || inBackground)
+    val paused by rememberUpdatedState(current?.isPaused == true || inBackground)
 
     // The time the toast on the screen has left. It counts down while nothing pauses it, and goes
     // on from where it stopped, to within one count.
@@ -232,6 +259,42 @@ public fun RaincoatToastHost(state: RaincoatToastHostState, modifier: Modifier =
         shown.close(RaincoatToastResult.Closed)
     }
 
+    // The topmost open dialog or sheet draws the toasts, unless the host is in it.
+    val stage = LocalToastStage.current
+    val modal = LocalModalLayer.current
+    if (stage != null) {
+        val tokens = LocalRaincoatTokens.current
+        val direction = LocalLayoutDirection.current
+        val hosted = remember(state, modal) { HostedToasts(state, modal, tokens, direction) }
+        SideEffect {
+            hosted.tokens = tokens
+            hosted.direction = direction
+        }
+        DisposableEffect(stage, hosted) {
+            stage.hosts += hosted
+            onDispose { stage.hosts -= hosted }
+        }
+    }
+    val drawsHere = stage == null || stage.top === modal
+    ToastArea(state, place = modal ?: state, modifier = modifier, isShown = drawsHere)
+}
+
+/**
+ * The bottom center of the space it is given, where the toasts of [state] come and go. A host has
+ * one, and so does an open dialog or sheet that draws the host's toasts.
+ *
+ * @param place What the area is in, to tell one place a toast is drawn in from another.
+ * @param isShown Whether the toasts are drawn here, rather than over a dialog. The area keeps its
+ *   room either way, so that nothing around it moves.
+ */
+@Composable
+internal fun ToastArea(
+    state: RaincoatToastHostState,
+    place: Any,
+    modifier: Modifier = Modifier,
+    isShown: Boolean = true,
+) {
+    val toast = LocalRaincoatTokens.current.toast
     val density = LocalDensity.current
     val slide = with(density) { toast.margin.dp.roundToPx() }
     Box(
@@ -241,8 +304,10 @@ public fun RaincoatToastHost(state: RaincoatToastHostState, modifier: Modifier =
             .padding(toast.margin.dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
+        if (!isShown) return@Box
+        // A toast that was already shown elsewhere is here at once: only a change is animated.
         AnimatedContent(
-            targetState = current,
+            targetState = state.current,
             transitionSpec = {
                 // Entering, the toast slides up from as far below as its margin while it fades in;
                 // leaving, the reverse. The next toast enters once the last one has left. When the
@@ -266,13 +331,9 @@ public fun RaincoatToastHost(state: RaincoatToastHostState, modifier: Modifier =
                     onAction = { shown.close(RaincoatToastResult.ActionPerformed) },
                     closeLabel = shown.closeLabel,
                     onClose = { shown.close(RaincoatToastResult.Closed) },
-                    onPauseChange = { reason, pause ->
-                        when (reason) {
-                            ToastPause.Hover -> hovered = pause
-                            ToastPause.Focus -> focused = pause
-                        }
-                    },
+                    onPauseChange = shown::setPaused,
                     swipeToClose = true,
+                    announced = remember(shown, place) { shown.isAnnouncedIn(place) },
                 )
             }
         }
@@ -343,6 +404,7 @@ private fun ToastLayout(
     modifier: Modifier = Modifier,
     onPauseChange: (ToastPause, Boolean) -> Unit = { _, _ -> },
     swipeToClose: Boolean = false,
+    announced: Boolean = true,
 ) {
     val tokens = LocalRaincoatTokens.current
     val toast = tokens.toast
@@ -414,7 +476,7 @@ private fun ToastLayout(
                     text = rememberComposedForDisplay(message),
                     // Announced politely, after whatever TalkBack is saying.
                     modifier = Modifier
-                        .semantics { liveRegion = LiveRegionMode.Polite }
+                        .semantics { if (announced) liveRegion = LiveRegionMode.Polite }
                         .padding(vertical = messageInset),
                     style = style,
                     color = { fg },

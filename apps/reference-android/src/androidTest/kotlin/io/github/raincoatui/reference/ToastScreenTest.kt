@@ -7,11 +7,14 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -125,6 +128,31 @@ class ToastScreenTest {
         frames()
         advance(2000)
         assertTrue(!isShown("Address deleted"))
+    }
+
+    /** RFC 0008, amended: a toast is drawn over an open dialog, and is the screen's when it closes. */
+    @Test
+    fun aToastShownFromADialogThatStaysOpenIsOverItAndCanBeUsed() {
+        named("Edit address").performClick()
+        compose.waitForIdle()
+        named("Save draft").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("Draft saved")).assert(hasAnyAncestor(isDialog()))
+        // What a service is given is the dialog's window, the one people can use now.
+        var given = false
+        for (attempt in 0 until 50) {
+            given = serviceNodes().any { it.text?.toString() == "Draft saved" }
+            if (given) break
+            Thread.sleep(100)
+        }
+        assertTrue("a service is given the message in the dialog's window", given)
+
+        named("Cancel").performClick()
+        compose.waitForIdle()
+        compose.onNode(hasText("Draft saved")).assert(!hasAnyAncestor(isDialog()))
+        named("Undo").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("last-action").assertTextEquals("Last action: Undo draft")
     }
 
     @Test

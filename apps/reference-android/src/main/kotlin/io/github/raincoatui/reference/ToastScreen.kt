@@ -32,6 +32,8 @@ import io.github.raincoatui.tokens.ButtonVariant
 import io.github.raincoatui.tokens.TokenColor
 import io.github.raincoatui.ui.LocalRaincoatTokens
 import io.github.raincoatui.ui.components.RaincoatButton
+import io.github.raincoatui.ui.components.RaincoatDialog
+import io.github.raincoatui.ui.components.RaincoatText
 import io.github.raincoatui.ui.components.RaincoatToastHost
 import io.github.raincoatui.ui.components.RaincoatToastHostState
 import io.github.raincoatui.ui.components.RaincoatToastResult
@@ -40,7 +42,7 @@ import kotlinx.coroutines.launch
 /**
  * The Toast in the states of its spec, shown the way an app shows them: from buttons, with a
  * toast host over the screen's content, above a bar of the app's own at the bottom. A search field
- * brings up the keyboard. An action writes its name in the line at the top, which is how the tests
+ * brings up the keyboard, and a dialog shows a toast while it stays open. An action writes its name in the line at the top, which is how the tests
  * see that it ran.
  */
 @Composable
@@ -48,6 +50,7 @@ fun ToastScreen() {
     val tokens = LocalRaincoatTokens.current
     var lastAction by rememberSaveable { mutableStateOf("Nothing yet") }
     var search by remember { mutableStateOf("") }
+    var editing by remember { mutableStateOf(false) }
     val toasts = remember { RaincoatToastHostState() }
     val scope = rememberCoroutineScope()
     val body = TextStyle(color = tokens.color.fg.default.compose(), fontSize = tokens.type.body.md.size.sp)
@@ -87,6 +90,7 @@ fun ToastScreen() {
                     },
                     variant = ButtonVariant.Secondary,
                 )
+                RaincoatButton("Edit address", { editing = true }, variant = ButtonVariant.Secondary)
                 BasicTextField(
                     value = search,
                     onValueChange = { search = it },
@@ -113,6 +117,29 @@ fun ToastScreen() {
             BasicText("Button", style = body)
             BasicText("Toast", style = body)
         }
+    }
+
+    // It stays open when the draft is saved, and the toast is drawn over it.
+    RaincoatDialog(
+        open = editing,
+        onDismissRequest = { editing = false },
+        title = "Address",
+        titleLevel = 2,
+        actions = {
+            RaincoatButton("Cancel", { editing = false })
+            RaincoatButton(
+                "Save draft",
+                {
+                    scope.launch {
+                        val result = toasts.show("Draft saved", actionLabel = "Undo", closeLabel = "Close")
+                        if (result == RaincoatToastResult.ActionPerformed) lastAction = "Undo draft"
+                    }
+                },
+                variant = ButtonVariant.Primary,
+            )
+        },
+    ) {
+        RaincoatText("12 Harbour Street")
     }
 }
 

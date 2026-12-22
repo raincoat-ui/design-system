@@ -141,3 +141,41 @@ private func showing(_ message: String = "Message archived", staysUntilClosed: B
         #expect(shown?.message == "Link copied")
     }
 }
+
+/// Which dialog or sheet has the toast, for a toast host.
+@Suite struct ToastLayersTests {
+    @Test func theTopmostDialogThatIsOpenAndOnTheScreenHasTheToast() {
+        var layers = ToastLayers<String>()
+        #expect(layers.top == nil)
+        // The app opens a dialog, and its panel comes up.
+        layers.setOpen("address", true)
+        #expect(layers.top == nil)
+        layers.setVisible("address", true)
+        #expect(layers.top == "address")
+        // A second one, over it.
+        layers.setOpen("country", true)
+        #expect(layers.top == "address")
+        layers.setVisible("country", true)
+        #expect(layers.top == "country")
+        layers.setOpen("country", false)
+        #expect(layers.top == "address")
+    }
+
+    @Test func aDialogThatIsLeavingGivesTheToastBackAtOnce() {
+        var layers = ToastLayers<String>()
+        layers.setOpen("address", true)
+        layers.setVisible("address", true)
+        layers.setOpen("address", false)
+        #expect(layers.top == nil)
+        layers.setVisible("address", false)
+        #expect(layers.top == nil)
+    }
+
+    @Test func aDialogWhosePanelWentAwayWithItsScreenDoesNotKeepTheToast() {
+        var layers = ToastLayers<String>()
+        layers.setOpen("address", true)
+        layers.setVisible("address", true)
+        layers.setVisible("address", false)
+        #expect(layers.top == nil)
+    }
+}

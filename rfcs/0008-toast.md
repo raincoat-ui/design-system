@@ -181,3 +181,24 @@ None. This is a new component.
   screen reader and covers more of a phone's screen.
 - **Taking focus for a toast with an action,** as Carbon does. That is a dialog, and it
   interrupts the very task the toast was meant to leave alone.
+
+## Amendments
+
+### 2026-12-22: a toast and an open dialog
+
+This proposal did not say how a toast and a dialog or sheet (RFC 0006) layer. On the web a toast
+was drawn above an open dialog; on iOS and Android it was drawn on the screen behind, where it
+could not be seen or used, and could close unseen
+([issue 68](https://github.com/raincoat-ui/design-system/issues/68)). Decided:
+
+| Aspect            | Decision                                                                                                                                                             |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Layer             | A toast is drawn above an open dialog or sheet, the topmost when there are several, on every platform                                                                |
+| Placement         | Bottom center: of the window on the web and Android, and of the system's sheet on iOS, above the on-screen keyboard                                                  |
+| Opening, closing  | A toast that is on the screen when a dialog opens moves above it, and back when the dialog starts to close. It keeps the time it has left and is not announced again |
+| Touch, and Escape | A touch or a swipe on the toast, and Escape while focus is in it, are the toast's alone: they do not close the dialog                                                |
+| iOS alert dialog  | It is the system's alert, over which nothing can be drawn. The toast stays behind it, and its timer stops until the alert closes                                     |
+
+On iOS the toast could instead have had a window of its own above every sheet. That keeps it at the
+bottom of the screen, but a second window takes part in touch handling, the keyboard, rotation, and
+VoiceOver's order on its own terms, which is more to get wrong than a toast in the sheet's own view.

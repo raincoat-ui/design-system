@@ -22,6 +22,11 @@
     /// action is used or the toast is closed, so it always has a close button. A swipe down
     /// closes a toast too, and so does Escape while the keyboard is on one of its buttons.
     ///
+    /// While a Raincoat dialog or sheet presented from inside the host is open, the toast is drawn
+    /// in it, at its bottom, and it is on the screen again when the dialog closes, with the time it
+    /// has left. The system alert that `raincoatAlertDialog` shows cannot have a toast over it: the
+    /// toast's time stops until the alert closes.
+    ///
     /// Drawn on its own, outside a host, a toast stands still: it is not announced and does not
     /// close. That is for previews, documentation, and tests.
     public struct RaincoatToast: View {
@@ -101,7 +106,10 @@
                 control?.setPaused(.focus, focused)
             }
             .offset(y: swipe)
-            .simultaneousGesture(swipeDown)
+            // In a dialog, the swipe is the toast's alone, or the system's sheet would follow it
+            // down and close.
+            .simultaneousGesture(swipeDown, including: isInDialog ? .subviews : .all)
+            .highPriorityGesture(swipeDown, including: isInDialog ? .all : .subviews)
             // Escape closes the toast while the keyboard is on one of its buttons, and VoiceOver's
             // escape gesture while VoiceOver is in it.
             .onKeyPress(.escape) {
@@ -116,6 +124,8 @@
             // At most the panel width; the toast itself is as wide as its content.
             .frame(maxWidth: toast.maxWidth)
         }
+
+        private var isInDialog: Bool { control?.isInDialog ?? false }
 
         /// The message, with its first line centered on the small buttons beside it.
         private var messageText: some View {
@@ -300,12 +310,18 @@
         /// How a toast shown by a host tells the host it closed, or that its timer should stop.
         /// Nil for a toast drawn on its own.
         @Entry var raincoatToastControl: ToastControl? = nil
+
+        /// The nearest toast host above this view, for the dialogs and sheets presented inside it,
+        /// which draw its toasts while they are open.
+        @Entry var raincoatToastHostModel: ToastHostModel? = nil
     }
 
     /// What a toast on the screen can ask of its host.
     struct ToastControl: Sendable {
         let close: @MainActor @Sendable () -> Void
         let setPaused: @MainActor @Sendable (ToastPause, Bool) -> Void
+        /// Whether the toast is drawn in a dialog or a sheet.
+        let isInDialog: Bool
     }
 
     extension View {
@@ -320,6 +336,9 @@
         ///     InboxView()
         ///         .raincoatToastHost()
         ///         .safeAreaInset(edge: .bottom) { ActionBar() }
+        ///
+        /// Present dialogs and sheets from inside the host too: while one is open, the toasts
+        /// appear in it. A dialog presented outside the host covers them.
         public func raincoatToastHost() -> some View {
             modifier(RaincoatToastHost())
         }
@@ -330,37 +349,52 @@
         @State private var model = ToastHostModel()
         @Tokens private var tokens
         @Environment(\.scenePhase) private var scenePhase
-        @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         func body(content: Content) -> some View {
             let model = self.model
-            let toast = tokens.toast
             content
                 .environment(\.showRaincoatToast, ShowRaincoatToastAction(show: { model.show($0) }))
-                .overlay(alignment: .bottom) {
-                    ZStack {
-                        if let shown = model.queue.shown {
-                            let id = shown.id
-                            shown.item
-                                .environment(
-                                    \.raincoatToastControl,
-                                    ToastControl(
-                                        close: { model.close(id) },
-                                        setPaused: { reason, paused in model.setPaused(reason, paused) }
-                                    )
-                                )
-                                .id(id)
-                                .transition(transition(toast))
-                        }
-                    }
-                    .padding(toast.margin)
-                }
+                .environment(\.raincoatToastHostModel, model)
+                .overlay(alignment: .bottom) { ToastArea(model: model, dialog: nil) }
                 .onChange(of: scenePhase, initial: true) { _, phase in
                     model.setPaused(.background, phase != .active)
                 }
-                .onChange(of: toast.exit.duration, initial: true) { _, duration in
+                .onChange(of: tokens.toast.exit.duration, initial: true) { _, duration in
                     model.exitDuration = duration
                 }
+        }
+    }
+
+    /// Where the toasts of a host come and go: over the bottom of its screen, or of an open dialog
+    /// or sheet. Only one place at a time has the toast.
+    struct ToastArea: View {
+        let model: ToastHostModel
+        /// The dialog or sheet the area is in, or nil on the screen.
+        let dialog: UUID?
+
+        @Tokens private var tokens
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+        var body: some View {
+            let model = self.model
+            let toast = tokens.toast
+            ZStack {
+                if model.dialog == dialog, let shown = model.queue.shown {
+                    let id = shown.id
+                    shown.item
+                        .environment(
+                            \.raincoatToastControl,
+                            ToastControl(
+                                close: { model.close(id) },
+                                setPaused: { reason, paused in model.setPaused(reason, paused) },
+                                isInDialog: dialog != nil
+                            )
+                        )
+                        .id(id)
+                        .transition(transition(toast))
+                }
+            }
+            .padding(toast.margin)
         }
 
         /// Entering, the toast slides up from as far below as its margin while it fades in, and
@@ -386,6 +420,9 @@
     @MainActor @Observable
     final class ToastHostModel {
         private(set) var queue = ToastQueue<RaincoatToast>(duration: toastDuration)
+        /// The dialog or sheet that draws the toasts, or nil when the screen does.
+        private(set) var dialog: UUID?
+        @ObservationIgnored private var layers = ToastLayers<UUID>()
         /// How long a closed toast takes to leave the screen.
         @ObservationIgnored var exitDuration: Double = 0
         @ObservationIgnored private var timer: Task<Void, Never>?
@@ -419,6 +456,29 @@
         func setPaused(_ reason: ToastPause, _ paused: Bool) {
             queue.setPaused(reason, paused, now: now())
             scheduleTimer()
+        }
+
+        /// The app opened or closed a dialog or a sheet.
+        func setOpen(_ dialog: UUID, _ isOpen: Bool) {
+            layers.setOpen(dialog, isOpen)
+            moveToTop()
+        }
+
+        /// The panel of a dialog or a sheet came on the screen or left it.
+        func setVisible(_ dialog: UUID, _ isVisible: Bool) {
+            layers.setVisible(dialog, isVisible)
+            moveToTop()
+        }
+
+        /// Moves the toast to the topmost dialog, or back to the screen. Its time goes on, and it is
+        /// not announced again.
+        private func moveToTop() {
+            guard dialog != layers.top else { return }
+            dialog = layers.top
+            // The pointer or the focus was on the toast where it was. Drawn anew, it says so again
+            // if they are on it.
+            setPaused(.hover, false)
+            setPaused(.focus, false)
         }
 
         /// A toast closed: wait until it has left the screen, then show the next one.
