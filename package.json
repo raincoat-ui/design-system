@@ -30,6 +30,7 @@
     "web:reference": "pnpm web:build && pnpm --filter \"@raincoat-ui/reference-web-*\" typecheck && pnpm --filter \"@raincoat-ui/reference-web-*\" --workspace-concurrency=1 --no-bail test",
     "docs:build": "pnpm --filter @raincoat-ui/docs build",
     "docs:dev": "pnpm --filter @raincoat-ui/docs dev",
+    "budgets:check": "node tools/budgets/check.mjs",
     "licenses:check": "node tools/license-gate/check.mjs",
     "licenses:render": "node tools/license-gate/render-allowlist.mjs",
     "licenses:assets": "node tools/license-gate/assets.mjs",

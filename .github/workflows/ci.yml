@@ -420,6 +420,9 @@ jobs:
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           node tools/release/reproduce.mjs
+      # What the packages add to an app, against specs/budgets.yaml.
+      - name: Check the size budgets
+        run: node tools/budgets/check.mjs web android
       - name: Install the npm packages as an app would, and each theme on its own
         run: node tools/release/consumers/npm-check.mjs --tarballs build/release/npm
       - name: Build an Android app module against the staged Maven repository
