@@ -46,7 +46,9 @@ was good. New versions wait seven days before Dependabot proposes them.
 
 - A pull request that changes a Gradle dependency, those of Dependabot included, fails until someone
   runs `pnpm gradle:lock` on it and commits the result. The runbook says how.
-- The gate found 326 components with code. Nearly all are under licenses on the allowlist. Four
+- The lockfiles decide. Asking for a newer version fails until they are written again; asking for an
+  older one in the version catalog changes nothing, silently, until then.
+- The gate reads 318 components with code. Nearly all are under licenses on the allowlist. Four
   POMs were wrong or offer a choice, and have corrections with evidence. Five components are
   excepted, each by version, for six months: JUnit 4, two that Robolectric brings, and two that the
   Android Gradle plugin brings.
