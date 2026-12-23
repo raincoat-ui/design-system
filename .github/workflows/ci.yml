@@ -134,8 +134,8 @@ jobs:
   swift-macos:
     name: swift package (macos)
     # The Intel machine of the same image. GitHub is short of Apple silicon ones, and cancels a job
-    # that waits too long for one. The jobs that draw or run the app on a simulator need those: the
-    # snapshots were recorded there. Nothing here depends on the processor.
+    # that waits too long for one. Only the iOS snapshots need those, because they were recorded
+    # there. Nothing here depends on the processor.
     runs-on: macos-26-intel
     timeout-minutes: 25
     permissions:

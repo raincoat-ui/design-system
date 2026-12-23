@@ -75,8 +75,10 @@ jobs:
   ios:
     name: reference app (ios, ${{ matrix.theme }})
     needs: themes
-    runs-on: macos-26
-    timeout-minutes: 30
+    # The Intel machine of the same image. GitHub is short of Apple silicon ones, and cancels a job
+    # that waits too long for one. These tests compare no pixels, so the processor does not matter.
+    runs-on: macos-26-intel
+    timeout-minutes: 45
     permissions:
       contents: read
     strategy:
