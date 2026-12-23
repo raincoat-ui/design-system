@@ -27,7 +27,8 @@ export function textBytes(output) {
 export function measureIos() {
   if (process.platform !== "darwin") throw new Error("The Swift package is measured on macOS.");
   const path = join(repoRoot, "packages/ios");
-  const build = ["build", "--configuration", "release", "--package-path", path];
+  // For Apple silicon, as in every iPhone, whichever kind of Mac this runs on.
+  const build = ["build", "--configuration", "release", "--arch", "arm64", "--package-path", path];
   run("swift", build);
   const bin = run("swift", [...build, "--show-bin-path"]).trim();
   return readdirSync(join(path, "Sources"), { withFileTypes: true })

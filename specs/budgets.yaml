@@ -29,5 +29,5 @@ android:
   theme-ink: 27300
   ui: 308200
 
-# The code and constants of each module, built for release on macOS.
+# The code and constants of each module, built for release on macOS, for Apple silicon.
 ios: {}
