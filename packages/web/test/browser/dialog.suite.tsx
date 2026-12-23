@@ -551,6 +551,35 @@ export function describeDialog(environment: string) {
         await expect.element(cancel).toHaveFocus();
         expect(computed(cancel.element()).outlineStyle).toBe("none");
       });
+
+      test("moved by the keyboard, is scrolled into view, with its ring, in a window too short for it", async () => {
+        // 1280 by 1024 at 400% zoom, with buttons that stack.
+        await page.viewport(320, 256);
+        document.documentElement.style.fontSize = "125%";
+        const screen = await render(
+          <DeleteAlert labels={["Keep this address", "Delete this address for good"]} />,
+        );
+        const inView = (name: string) => {
+          const button = rect(page.getByRole("button", { name, exact: true }).element());
+          const dialog = rect(page.getByRole("alertdialog").element());
+          const ring = number("button.focus-ring.width") + number("button.focus-ring.offset");
+          // To within a pixel: a browser may scroll in whole pixels only.
+          return button.top - ring >= dialog.top - 1 && button.bottom + ring <= dialog.bottom + 1;
+        };
+        (screen.getByRole("button", { name: "Delete" }).element() as HTMLElement).focus();
+        await userEvent.keyboard("{Enter}");
+        const keep = page.getByRole("button", { name: "Keep this address" });
+        await expect.element(keep).toHaveFocus();
+        const dialog = page.getByRole("alertdialog").element();
+        expect(dialog.scrollHeight).toBeGreaterThan(dialog.clientHeight);
+        await expect.poll(() => inView("Keep this address")).toBe(true);
+        await userEvent.tab();
+        await expect.poll(() => inView("Delete this address for good")).toBe(true);
+        // Round to the first control again, which Radix does without scrolling.
+        await userEvent.tab();
+        await expect.element(keep).toHaveFocus();
+        await expect.poll(() => inView("Keep this address")).toBe(true);
+      });
     });
 
     describe("dismissal", () => {

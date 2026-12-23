@@ -151,6 +151,7 @@ function SheetContent({
   onOpenAutoFocus,
   onCloseAutoFocus,
   onEscapeKeyDown,
+  onFocus,
   onKeyDown,
   onPointerDown,
   className,
@@ -165,11 +166,12 @@ function SheetContent({
     onOpenAutoFocus,
     onCloseAutoFocus,
     onEscapeKeyDown,
+    onFocus,
     onKeyDown,
     onPointerDown,
     focusTitle: true,
   });
-  const layout = useModalLayout(focus.element);
+  const layout = useModalLayout(focus.element, focus.byKeyboard);
   const narrow = useNarrowWindow(focus.element, edge === "end");
   const placed: SheetEdge = edge === "end" && narrow ? "bottom" : edge;
   const contentRef = useBothRefs(ref, focus.attach);

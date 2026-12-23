@@ -77,6 +77,7 @@ function AlertDialogContent({
   onOpenAutoFocus,
   onCloseAutoFocus,
   onEscapeKeyDown,
+  onFocus,
   onKeyDown,
   onPointerDown,
   className,
@@ -89,12 +90,13 @@ function AlertDialogContent({
     onOpenAutoFocus,
     onCloseAutoFocus,
     onEscapeKeyDown,
+    onFocus,
     onKeyDown,
     onPointerDown,
     // Radix puts the first focus on Cancel.
     focusTitle: false,
   });
-  const layout = useModalLayout(focus.element);
+  const layout = useModalLayout(focus.element, focus.byKeyboard);
   const contentRef = useBothRefs(ref, focus.attach);
   return (
     <AlertDialogPrimitive.Portal container={container}>

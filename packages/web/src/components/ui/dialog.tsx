@@ -51,6 +51,8 @@ const containerClasses = cn(
   "fixed z-50 m-0 box-border flex flex-col overflow-y-auto outline-none",
   "border-(length:--rc-dialog-border-width) border-solid border-(--rc-dialog-border-color)",
   "bg-(--rc-dialog-bg) [box-shadow:var(--rc-dialog-shadow)]",
+  // A button scrolled into view is not flush with the edge, where its focus ring is cut off.
+  "scroll-py-[calc(var(--rc-button-focus-ring-width)+var(--rc-button-focus-ring-offset))]",
   "font-(family-name:--rc-dialog-description-font-family) text-(length:--rc-dialog-description-font-size) leading-(--rc-dialog-description-line-height) font-(--rc-dialog-description-font-weight) tracking-(--rc-dialog-description-letter-spacing)",
   "text-start wrap-break-word text-(--rc-dialog-fg)",
   // Lines break by the rules of the text's language, as in Text: strictly for Japanese, and
@@ -185,6 +187,16 @@ function measure(content: HTMLElement): ModalLayout {
 }
 
 /**
+ * Scrolls a container just enough to show the control in it that has focus. A focus that a
+ * pointer moved is left alone: it is in view already, and must not move from under the pointer.
+ */
+function revealFocus(content: HTMLElement, byKeyboard: React.RefObject<boolean>) {
+  const active = content.ownerDocument.activeElement;
+  if (!byKeyboard.current || !active || active === content || !content.contains(active)) return;
+  active.scrollIntoView({ block: "nearest" });
+}
+
+/**
  * Keeps a container's layout up to date while it is open: whether the body or the whole
  * container scrolls, the hairlines under the header and above the footer, whether the footer
  * stacks, and whether the body takes focus. It measures again whenever the container, a
@@ -192,7 +204,7 @@ function measure(content: HTMLElement): ModalLayout {
  * that changes size changes the container's size wherever that matters: the container is as
  * wide as the window less a margin, or as tall as the window lets it be.
  */
-function useModalLayout(content: HTMLElement | null) {
+function useModalLayout(content: HTMLElement | null, byKeyboard: React.RefObject<boolean>) {
   const [layout, setLayout] = React.useState<ModalLayout>(SETTLED);
 
   React.useLayoutEffect(() => {
@@ -236,6 +248,14 @@ function useModalLayout(content: HTMLElement | null) {
       content.removeEventListener("scroll", update, { capture: true });
     };
   }, [content]);
+
+  // What has focus moves when the footer stacks, or when the whole container starts to scroll,
+  // as both may right after the container opens.
+  const { scroll, stacked } = layout;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: they are when to look, not what at.
+  React.useLayoutEffect(() => {
+    if (content) revealFocus(content, byKeyboard);
+  }, [content, byKeyboard, scroll, stacked]);
 
   return layout;
 }
@@ -294,6 +314,7 @@ type ModalFocus = {
   onCloseAutoFocus?: (event: Event) => void;
   /** Called on an Escape that closes the container. Preventing it keeps the container open. */
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  onFocus?: React.FocusEventHandler<HTMLDivElement>;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   onPointerDown?: React.PointerEventHandler<HTMLDivElement>;
   /**
@@ -313,6 +334,7 @@ function useModalFocus({
   onOpenAutoFocus,
   onCloseAutoFocus,
   onEscapeKeyDown,
+  onFocus,
   onKeyDown,
   onPointerDown,
   focusTitle,
@@ -326,17 +348,26 @@ function useModalFocus({
   // script, which some browsers do not count as keyboard focus, so the container's own buttons
   // draw their focus ring for it themselves.
   const [keyboard, setKeyboard] = React.useState(false);
-
-  const attach = React.useCallback((node: HTMLDivElement | null) => {
-    if (node) {
-      const active = node.ownerDocument.activeElement;
-      opener.current =
-        active instanceof HTMLElement && active !== node.ownerDocument.body ? active : null;
-      // A control that a key moved focus to shows it, in every browser.
-      setKeyboard(opener.current?.matches(":focus-visible") ?? false);
-    }
-    setElement(node);
+  // The same, for a focus that moves before the state is rendered.
+  const byKeyboard = React.useRef(false);
+  const inputIs = React.useCallback((key: boolean) => {
+    byKeyboard.current = key;
+    setKeyboard(key);
   }, []);
+
+  const attach = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node) {
+        const active = node.ownerDocument.activeElement;
+        opener.current =
+          active instanceof HTMLElement && active !== node.ownerDocument.body ? active : null;
+        // A control that a key moved focus to shows it, in every browser.
+        inputIs(opener.current?.matches(":focus-visible") ?? false);
+      }
+      setElement(node);
+    },
+    [inputIs],
+  );
 
   const props = {
     onOpenAutoFocus: (event: Event) => {
@@ -361,8 +392,15 @@ function useModalFocus({
       }
     },
     onEscapeKeyDown,
+    onFocus: (event: React.FocusEvent<HTMLDivElement>) => {
+      onFocus?.(event);
+      // Radix puts focus on Cancel as an alert dialog opens, and on the first control after the
+      // last, without scrolling there. In a window that is short, or zoomed in on, that control
+      // can be out of view.
+      revealFocus(event.currentTarget, byKeyboard);
+    },
     onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
-      setKeyboard(true);
+      inputIs(true);
       onKeyDown?.(event);
       // Radix gives Escape only to the layer opened last. A toast shown while the container is
       // open, as from an action in it, is opened after it: Radix gives the toast an Escape
@@ -386,11 +424,11 @@ function useModalFocus({
       setOpen(false);
     },
     onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => {
-      setKeyboard(false);
+      inputIs(false);
       onPointerDown?.(event);
     },
   };
-  return { element, attach, keyboard, props };
+  return { element, attach, keyboard, byKeyboard, props };
 }
 
 /**
@@ -650,6 +688,7 @@ function DialogContent({
   onOpenAutoFocus,
   onCloseAutoFocus,
   onEscapeKeyDown,
+  onFocus,
   onKeyDown,
   onPointerDown,
   className,
@@ -663,11 +702,12 @@ function DialogContent({
     onOpenAutoFocus,
     onCloseAutoFocus,
     onEscapeKeyDown,
+    onFocus,
     onKeyDown,
     onPointerDown,
     focusTitle: true,
   });
-  const layout = useModalLayout(focus.element);
+  const layout = useModalLayout(focus.element, focus.byKeyboard);
   const contentRef = useBothRefs(ref, focus.attach);
   return (
     <DialogPrimitive.Portal container={container}>
