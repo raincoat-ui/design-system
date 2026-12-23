@@ -1,5 +1,9 @@
 # @raincoat-ui/react
 
+## 0.1.0-next.6
+
+No changes in this release.
+
 ## 0.1.0-next.5
 
 ### Minor Changes
