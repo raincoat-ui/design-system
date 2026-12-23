@@ -15,6 +15,10 @@ async function readAll(person, name, path) {
   await person.tab();
 }
 
+const LAST_ACTION = "document.querySelector('[data-testid=last-action]').textContent";
+const TOASTS =
+  "[...document.querySelectorAll('[data-slot=toast]')].map((toast) => toast.textContent).join() || 'none'";
+
 export const screens = {
   async button(person) {
     await readAll(person, "Button", "/");
@@ -138,20 +142,33 @@ export const screens = {
       await person.tabTo(button);
       await person.press("Enter", { listen: 3500, did: `Enter, on “${button}”` });
     };
-    await start("without an action", "Archive message");
-    await person.listen(5);
+    person.section("Toast: without an action");
+    await person.open("/toast");
+    await person.tabTo("Archive message");
+    await person.pressAndListen(9, "press “Archive message”, and listen for 9 s");
+    person.note("the toasts now", await person.ask(TOASTS));
     await start("with an action, reached with F8", "Delete address");
     await person.press("F8", { listen: 1500 });
     await person.press("Tab", { listen: 1000 });
     await person.press("Tab", { listen: 1000 });
     await person.press("Shift+Tab", { listen: 1000 });
     await person.press("Enter", { listen: 2000 });
-    person.note(
-      "the line on the page",
-      await person.ask("document.querySelector('[data-testid=last-action]').innerText"),
-    );
-    await start("two in a row", "Copy two links");
-    await person.listen(8);
+    person.note("the line on the page", await person.ask(LAST_ACTION));
+    person.section("Toast: two in a row");
+    await person.open("/toast");
+    await person.tabTo("Copy two links");
+    await person.pressAndListen(15, "press “Copy two links”, and listen for 15 s");
+    person.note("the toasts now", await person.ask(TOASTS));
+    person.section("Toast: over an open dialog");
+    await person.open("/toast");
+    await person.tabTo("Edit address");
+    await person.press("Enter", { listen: 2500, did: "Enter, on “Edit address”" });
+    await person.tabTo("Save draft");
+    await person.press("Enter", { listen: 3500, did: "Enter, on “Save draft”" });
+    await person.press("F8", { listen: 1500 });
+    await person.press("Tab", { listen: 1000 });
+    await person.press("Enter", { listen: 2000 });
+    person.note("the line on the page", await person.ask(LAST_ACTION));
   },
 
   async typography(person) {

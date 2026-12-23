@@ -81,6 +81,11 @@ async function heard() {
 
 const FULL = { capture: true };
 
+/** Whether what has focus is a control that uses the arrow keys itself. */
+const TAKES_ARROWS = `Boolean(document.activeElement?.matches(
+  "input:not([type=checkbox],[type=radio],[type=button]), textarea, select, [role=tab]",
+))`;
+
 /** What a scenario can do. Every one of these is written down with what was heard. */
 const person = {
   readerName,
@@ -103,6 +108,18 @@ const person = {
       ...options,
     });
   },
+  /**
+   * Presses the button that has focus, and listens all the way for this long. `press` stops
+   * listening for a moment when the key has been said, and misses what comes just then. So this
+   * one presses the button from inside the page, while the reader is listened to throughout.
+   */
+  pressAndListen(seconds, did) {
+    const run = async () => {
+      await page.run("document.activeElement.click(), 0");
+      await wait(seconds * 1000);
+    };
+    return this.step(did, () => reader.capture(run, FULL));
+  },
   next: () => person.step("next", () => reader.next(FULL)),
   previous: () => person.step("previous", () => reader.previous(FULL)),
   /** Activates what the screen reader is on. */
@@ -112,11 +129,14 @@ const person = {
   ask: (code) => page.run(code),
   note: (did, text) => record.step({ did, heard: [], note: text }),
 
-  /** To the start of the page, with the reading cursor. */
+  /** To the start of the page, or of the dialog over it, with the reading cursor. */
   async top() {
     if (readerName === "nvda") {
-      // Out of a field first, where the arrow keys move in its text.
-      await reader.perform(keys.exitFocusMode, { capture: false });
+      // Out of a field or a tab first, where the arrow keys are the control's. NVDA keeps that
+      // Escape for itself. Anywhere else it would go to the page, and close a dialog.
+      if (await page.run(TAKES_ARROWS)) {
+        await reader.perform(keys.exitFocusMode, { capture: false });
+      }
       await reader.press("Control+Home", FULL);
     } else {
       await reader.perform(keys.moveToAreaTop ?? keys.moveToFirst, FULL);
@@ -154,7 +174,11 @@ const person = {
     for (let count = 0; count < most; count++) {
       const { focus } = await this.press("Tab");
       if (first !== undefined && focus === first) return;
-      if (focus === null && count > 0) return;
+      if (focus === null && count > 0) {
+        // In the browser's own controls. Back into the page, where the next screen starts.
+        await this.press("Shift+Tab");
+        return;
+      }
       first ??= focus;
     }
   },
