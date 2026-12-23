@@ -61,6 +61,10 @@ was good. New versions wait seven days before Dependabot proposes them.
   Gradle plugin brings that version or a newer one, the entry for it can go.
 - The Android build has one native tool, aapt2, with a file for each operating system. The checksums
   of all three are recorded, so that contributors on macOS and Windows can build.
+- CI keeps Gradle from deleting old downloads from the caches it saves
+  (`tools/gradle/keep-downloads.init.gradle.kts`). Gradle deletes what no build has used for 30 days,
+  and does not count checking a POM as using it. Such a cache then failed every build that runs
+  offline.
 - Trying the reference app with an older release can ask for files that are no longer recorded. Add
   `--dependency-verification=lenient` for that.
 - **Known gap:** Robolectric downloads the Android runtime it tests against by itself when the tests

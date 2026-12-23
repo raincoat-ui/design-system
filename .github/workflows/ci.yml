@@ -191,6 +191,8 @@ jobs:
           persist-credentials: false
       - name: Verify the Gradle wrapper
         run: sha256sum --check gradle/wrapper/gradle-wrapper.jar.sha256
+      - name: Keep Gradle from deleting downloads it still needs
+        run: install -D --target-directory="$HOME/.gradle/init.d" tools/gradle/keep-downloads.init.gradle.kts
       # Robolectric downloads the Android runtime it tests against when the tests start, outside
       # Gradle, into ~/.m2. Without a cache, a rate limit at Maven's mirror fails the tests. The
       # restore key lets a changed build file start from the previous downloads.
@@ -413,6 +415,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Verify the Gradle wrapper
         run: sha256sum --check gradle/wrapper/gradle-wrapper.jar.sha256
+      - name: Keep Gradle from deleting downloads it still needs
+        run: install -D --target-directory="$HOME/.gradle/init.d" tools/gradle/keep-downloads.init.gradle.kts
       - name: Cache Gradle downloads
         id: gradle-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -427,7 +431,6 @@ jobs:
       - name: Run Gradle offline when the cache matched
         if: steps.gradle-cache.outputs.cache-hit == 'true'
         run: |
-          mkdir -p ~/.gradle/init.d
           echo 'gradle.startParameter.offline = true' > ~/.gradle/init.d/offline.gradle
       - name: Build everything a release publishes
         run: |
