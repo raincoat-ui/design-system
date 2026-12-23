@@ -168,6 +168,10 @@
             ScrollViewReader { proxy in
                 ScrollView(.horizontal) {
                     TabStrip(tabs: tabs, selected: selected, select: select)
+                        // On the tabs' own container, inside the scrolling area: VoiceOver counts
+                        // the tabs only when the tab bar holds them directly.
+                        .accessibilityElement(children: .contain)
+                        .accessibilityAddTraits(TabsAccessibility.row)
                         // Room above and below a tab shorter than the minimum target, for its
                         // touch area: the scrolling list takes touches only inside its edges.
                         .padding(.vertical, measurements.targetReach)
@@ -186,8 +190,6 @@
                     .fill(Color(divider.color))
                     .frame(height: divider.width)
             }
-            .accessibilityElement(children: .contain)
-            .accessibilityAddTraits(TabsAccessibility.row)
         }
     }
 

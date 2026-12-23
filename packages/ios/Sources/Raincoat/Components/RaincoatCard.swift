@@ -91,7 +91,9 @@
             if state == nil {
                 surface.accessibilityElement(children: .contain)
             } else {
-                surface.accessibilityElement(children: .combine)
+                // The title's priority is only for its place in the card. The one element would
+                // take it on, and VoiceOver would read the card before the rest of the screen.
+                surface.accessibilityElement(children: .combine).accessibilitySortPriority(0)
             }
         }
     }

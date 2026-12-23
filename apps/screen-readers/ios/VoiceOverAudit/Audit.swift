@@ -2,8 +2,8 @@ import XCTest
 
 /// What a person does on each screen of the iOS reference app with VoiceOver on, from the audit's
 /// protocol (docs/maintaining/accessibility-audit.md). These are written as tests because only
-/// xcodebuild can start them. They check nothing: they write down what is heard, and a person reads
-/// it next to the component's spec.
+/// xcodebuild can start them. They write down what is heard, for reading next to the component's
+/// spec, and check only what an audit found wrong before.
 final class Audit: XCTestCase {
     @MainActor
     private func listen(_ name: String, _ visit: (Listener) throws -> Void) throws {
@@ -19,11 +19,12 @@ final class Audit: XCTestCase {
     }
 
     @MainActor
-    private func readAll(_ listener: Listener, _ screen: String) throws {
+    private func readAll(_ listener: Listener, _ screen: String, startsWith first: String? = nil) throws {
         listener.section("\(screen): read from top to bottom")
         try listener.open(screen)
         listener.picture(screen)
-        try listener.toTheTop()
+        let top = try listener.toTheTop()
+        if let first { listener.check(top, has: first, "the first item is “\(first)”") }
         try listener.walk()
     }
 
@@ -51,7 +52,9 @@ final class Audit: XCTestCase {
             try it.to("Send")
             it.activate(it.app.buttons["Send"], listenFor: 6)
             it.picture("input-errors")
-            it.note("The first field has keyboard focus: \(it.app.textFields["Full name"].hasFocusNow)")
+            // The field's name has its error after it.
+            let fullName = it.app.textFields.matching(NSPredicate(format: "label BEGINSWITH 'Full name'")).firstMatch
+            it.note("The first field has keyboard focus: \(fullName.hasFocusNow)")
             try it.next()
             try it.next()
             try it.previous()
@@ -61,7 +64,7 @@ final class Audit: XCTestCase {
     @MainActor
     func testCard() throws {
         try listen("card") { it in
-            try readAll(it, "card")
+            try readAll(it, "card", startsWith: "Orders")
             it.section("Card: activate a card")
             try it.open("card")
             try it.to("Start a return")
@@ -73,21 +76,23 @@ final class Audit: XCTestCase {
     func testDialog() throws {
         try listen("dialog") { it in
             try readAll(it, "dialog")
-            for (button, title, way) in [
-                ("Rename file", "a dialog with a form", "Cancel"),
-                ("Delete address", "an alert dialog", "Cancel"),
-                ("Share", "a bottom sheet", "Cancel"),
-                ("Filters", "an end sheet", "Close"),
-                ("Terms of use", "long content", "Close"),
+            for (button, title, way, start) in [
+                ("Rename file", "a dialog with a form", "Cancel", "Name"),
+                ("Delete address", "an alert dialog", "Cancel", "Delete this address?"),
+                ("Share", "a bottom sheet", "Cancel", "Share file"),
+                ("Filters", "an end sheet", "Close", "Filters"),
+                ("Terms of use", "long content", "Close", "Terms of use"),
             ] {
                 it.section("Dialog: \(title)")
                 try it.open("dialog")
                 try it.to(button)
-                it.activate(it.app.buttons[button], listenFor: 6)
+                let opening = it.activate(it.app.buttons[button], listenFor: 6)
+                it.check(Array(opening.suffix(1)), has: start, "VoiceOver starts on “\(start)”")
                 it.picture("dialog-\(button.replacing(" ", with: "-"))")
                 try it.toTheTop(most: 12)
                 try it.walk(most: 9)
-                it.activate(it.app.buttons[way].firstMatch, listenFor: 5)
+                let closing = it.activate(it.app.buttons[way].firstMatch, listenFor: 5)
+                it.check(Array(closing.suffix(1)), has: button, "VoiceOver is back on “\(button)”")
                 it.picture("dialog-\(button.replacing(" ", with: "-"))-closed")
                 // Where VoiceOver is after closing: one item on from the button that opened it.
                 try it.next()
@@ -102,7 +107,7 @@ final class Audit: XCTestCase {
             try readAll(it, "tabs")
             it.section("Tabs: select a tab, and read on to its panel")
             try it.open("tabs")
-            try it.to("Reviews")
+            it.check(try it.to("Reviews"), has: "2 of 3", "a tab has its position")
             it.activate(it.app.descendants(matching: .any)["Reviews"].firstMatch)
             try it.next()
             try it.next()
@@ -129,7 +134,7 @@ final class Audit: XCTestCase {
             try it.to("Delete address")
             it.activate(it.app.buttons["Delete address"], listenFor: 6)
             it.picture("toast-action")
-            try it.walk(most: 10)
+            it.check(try it.walk(most: 12), has: "Undo", "the toast comes after the content")
             it.activate(it.app.buttons["Undo"])
             it.note(it.app.staticTexts["last-action"].label)
             it.section("Toast: two in a row")
@@ -144,7 +149,7 @@ final class Audit: XCTestCase {
             try it.to("Save draft", most: 10)
             it.activate(it.app.buttons["Save draft"], listenFor: 6)
             it.picture("toast-over-dialog")
-            try it.walk(most: 9)
+            it.check(try it.walk(most: 9), has: "Undo", "the toast comes after the dialog's content")
         }
     }
 

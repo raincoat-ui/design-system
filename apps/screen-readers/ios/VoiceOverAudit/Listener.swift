@@ -36,6 +36,13 @@ final class Listener {
 
     func note(_ text: String) { write("- *\(text)*") }
 
+    /// Checks that something heard has these words, for a fault that was fixed once.
+    func check(_ heard: [String], has words: String, _ what: String) {
+        let right = heard.contains { $0.contains(words) }
+        note("\(right ? "as it should be" : "WRONG"): \(what)")
+        XCTAssertTrue(right, "\(what): heard \(heard)")
+    }
+
     private func step(_ did: String, _ heard: [String]) {
         let words = heard.isEmpty ? "*(silence)*" : heard.map { "“\($0)”" }.joined(separator: " · ")
         write("- **\(did)**: \(words)")
@@ -107,8 +114,9 @@ final class Listener {
         return last
     }
 
-    /// Back to the first item, without writing it down.
-    func toTheTop(most: Int = 80) throws {
+    /// Back to the first item, writing down only that one.
+    @discardableResult
+    func toTheTop(most: Int = 80) throws -> [String] {
         var same = 0
         var before: String?
         for _ in 0..<most where same < 2 {
@@ -117,24 +125,31 @@ final class Listener {
             before = now
         }
         last = before
-        step("to the top", before.map { [$0] } ?? [])
+        let first = before.map { [$0] } ?? []
+        step("to the top", first)
+        return first
     }
 
     /// Item by item to the end, where VoiceOver stays and reads the last one again.
-    func walk(most: Int = 80) throws {
+    @discardableResult
+    func walk(most: Int = 80) throws -> [String] {
+        var heard: [String] = []
         var same = 0
         var before = last
         for _ in 0..<most where same < 2 {
             let now = try next()
             same = now == before ? same + 1 : 0
             before = now
+            if let now { heard.append(now) }
         }
+        return heard
     }
 
     /// Item by item to the one whose words start with these.
-    func to(_ name: String, most: Int = 60) throws {
+    @discardableResult
+    func to(_ name: String, most: Int = 60) throws -> [String] {
         for _ in 0..<most {
-            if let now = try next(), now.hasPrefix(name) { return }
+            if let now = try next(), now.hasPrefix(name) { return [now] }
         }
         throw Lost(name: name)
     }
@@ -145,8 +160,11 @@ final class Listener {
     }
 
     /// Double-taps the element, and writes down what is said in the seconds after it.
-    func activate(_ element: XCUIElement, listenFor seconds: TimeInterval = 4) {
+    @discardableResult
+    func activate(_ element: XCUIElement, listenFor seconds: TimeInterval = 4) -> [String] {
         element.doubleTap()
-        step("double tap", listen(for: seconds))
+        let heard = listen(for: seconds)
+        step("double tap", heard)
+        return heard
     }
 }
