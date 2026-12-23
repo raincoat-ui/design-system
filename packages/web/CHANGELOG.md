@@ -1,5 +1,11 @@
 # @raincoat-ui/react
 
+## 0.1.0-next.7
+
+### Patch Changes
+
+- 8184ca4: The React components need at least radix-ui 1.8.4 and tailwind-merge 3.7.3, up from 1.8.1 and 3.7.0.
+
 ## 0.1.0-next.6
 
 No changes in this release.
