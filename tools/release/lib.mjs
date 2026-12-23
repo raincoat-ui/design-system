@@ -182,3 +182,16 @@ export function shippedChangesSince(tag, root = repoRoot) {
 
 /** Whether a version is a prerelease, such as 0.1.0-next.0. */
 export const isPrerelease = (version) => version.includes("-");
+
+/**
+ * The time of the commit being released. Every file of a release that records a time records this
+ * one, so that building the same commit again gives the same files.
+ */
+export function commitTime(root = repoRoot) {
+  const epoch = process.env.SOURCE_DATE_EPOCH;
+  if (epoch) return new Date(Number(epoch) * 1000);
+  const result = spawnSync("git", ["log", "-1", "--format=%cI"], { cwd: root, encoding: "utf8" });
+  const committed = new Date((result.stdout ?? "").trim());
+  // Outside a git checkout there is no commit to take the time from.
+  return Number.isNaN(committed.getTime()) ? new Date() : committed;
+}

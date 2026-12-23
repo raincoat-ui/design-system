@@ -12,6 +12,7 @@ Done once, after the local bootstrap commit has been reviewed.
    ```sh
    gh repo create raincoat-ui/design-system --public --source . --remote origin --push
    ```
+
 2. Apply the repository settings and rulesets kept in this repo:
 
    ```sh
@@ -21,6 +22,7 @@ Done once, after the local bootstrap commit has been reviewed.
    This allows only squash merges, requires sign-off on web commits, turns on Dependabot alerts,
    secret scanning with push protection, and private vulnerability reporting, and creates the
    `main` and `release-tags` rulesets from `.github/rulesets/`.
+
 3. Prove the gate works. Each of these must be refused:
    - a direct `git push` to `main`;
    - merging a pull request whose `ci-gate` check is red.
@@ -74,14 +76,32 @@ The same three options apply to a failure of `./gradlew licensee`, the gate for 
 that ship with the Android modules. Its corrections and exceptions go in the `licensee { }` block
 of the module's `build.gradle.kts`, with the same evidence and dates in a comment.
 
+## Changing a Gradle dependency
+
+The version of every Gradle dependency, the checksum of every file, and every license are recorded
+([ADR 0023](../adr/0023-gradle-dependencies.md)), so the builds fail when one changes: with
+"Dependency verification failed", or with a complaint about the lock state. This is so for
+Dependabot's Gradle pull requests too.
+
+1. Make the change, or check out Dependabot's branch.
+2. Run `pnpm gradle:lock`. It needs Java 21 and the Android SDK, downloads everything again, and
+   takes a few minutes.
+3. Read the difference. New versions of what was changed, and of what that brings, are expected. A
+   checksum that changed while its version did not is a file that was replaced: stop, and find out
+   why before going on.
+4. Run `pnpm licenses:check`, and commit the files with the change.
+
 ## Handling a vulnerability scan failure
 
-The `vulnerability scan` job runs osv-scanner over `pnpm-lock.yaml`. An advisory can appear, or
-change, without any change here, so it can fail every open pull request at once. Reproduce it
-with `pnpm tool osv-scanner scan source --config osv-scanner.toml --lockfile pnpm-lock.yaml`.
+The `vulnerability scan` job runs osv-scanner over `pnpm-lock.yaml` and over everything the Gradle
+builds download. An advisory can appear, or change, without any change here, so it can fail every
+open pull request at once. Reproduce it with
+`pnpm tool osv-scanner scan source --config osv-scanner.toml --lockfile pnpm-lock.yaml`, or with
+`pnpm gradle:scan`.
 
 1. Prefer installing a fixed version: update the direct dependency, or add a `pnpm.overrides`
-   entry for a transitive one.
+   entry for a transitive one. For Gradle, the entry goes in `gradle/patched.settings.gradle.kts`,
+   followed by `pnpm gradle:lock`.
 2. If no fixed version exists and the flaw cannot be reached here (find every path to the
    package with `pnpm why <package> -r`), add an `[[IgnoredVulns]]` entry to `osv-scanner.toml`
    with the advisory id, a reason, and an `effectiveUntil` date about a month out. The scan
@@ -166,16 +186,52 @@ first time a release includes it. So did `@raincoat-ui/tokens`, the token build,
 made it public. The Maven repository and the Swift mirror need nothing: a new module or product
 is published with the rest.
 
+### Building a published release again
+
+A release can be rebuilt from its tag, and what the build gives is what the registries serve,
+byte for byte ([ADR 0021](../adr/0021-reproducible-builds.md)). This is how to check that a
+published file comes from the source it names:
+
+```sh
+git clone --branch v<version> https://github.com/raincoat-ui/design-system && cd design-system
+pnpm install --frozen-lockfile
+node tools/release/stage.mjs
+sha256sum build/release/npm/*.tgz
+```
+
+Compare with the files on npm (`npm view @raincoat-ui/react@<version> dist.integrity` is their
+SHA-512) and in the Maven repository. It needs Java 21 and the Android SDK. On Linux the
+Swift archive attached to the GitHub release matches too, from the first version after
+0.1.0-next.5.
+
 ### Rolling back
 
 A bad release is replaced, not removed.
 
-- **npm:** point the tag back, `npm dist-tag add @raincoat-ui/react@<good version> next` (or
-  `latest`), for each package. Then mark the bad version: `npm deprecate <name>@<bad> "<why>"`.
-- **Android and iOS:** apps pin a version, so nothing moves by itself. Say in the GitHub release
-  of the bad version which version to use instead, and mark that release as not the latest.
-- **Then fix forward:** revert or correct on `main`, add a changeset, and release the next
-  version.
+1. Log in: `npm login`, as an account that may publish the packages, and `gh auth login`. The
+   release workflow cannot do this, because npm trusts it to publish and nothing else.
+2. `node tools/release/rollback.mjs <bad version> --to <good version> --reason "<why>"` prints
+   what it would do. The reason is shown to everyone who installs the bad version, so make it one
+   sentence that says what is wrong.
+3. Run it again with `--run`. npm may ask for a one-time password.
+4. Fix forward: revert or correct on `main`, add a changeset, and release the next version.
+
+What it does:
+
+- **npm:** every tag that points at the bad version points at the good one again, so new installs
+  get the good one. The bad version is deprecated: apps that name it still install, and npm tells
+  them which version to use.
+- **Android and iOS:** apps pin a version, so nothing moves by itself. The notes of the bad
+  GitHub release say at the top which version to use instead.
+
+`node tools/release/rehearse-rollback.mjs <bad version> <good version>` rehearses it with two real
+versions, on an npm registry of its own on your machine, in about a minute. Do so before a stable
+release and after changing either script.
+
+Rehearsed on 2026-12-22, from 0.1.0-next.5 back to 0.1.0-next.4: the rollback took 5 seconds, new
+apps got 0.1.0-next.4, an app that named 0.1.0-next.5 still installed it with the warning, and one
+with a lockfile kept what it had. The parts that no rehearsal reaches are npmjs.com's own login and
+one-time password, and the change to the notes on GitHub, which was only printed.
 
 Never delete a tag, a version directory under `maven/`, or a tag in the Swift mirror: builds
 that already resolved them would break.

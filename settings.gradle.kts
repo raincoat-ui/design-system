@@ -31,6 +31,8 @@ dependencyResolutionManagement {
 
 rootProject.name = "raincoat"
 
+apply(from = "gradle/patched.settings.gradle.kts")
+
 // The Android modules live beside the other platform packages.
 include(":tokens", ":ui")
 project(":tokens").projectDir = file("packages/android/tokens")

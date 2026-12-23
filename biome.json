@@ -14,6 +14,7 @@
       "!**/__screenshots__",
       "!licenses/ALLOWLIST.md",
       "!licenses/allowlist.json",
+      "!licenses/gradle.json",
       "!packages/web-themes/*/theme.css",
       "!CODE_OF_CONDUCT.md",
       "!DESIGN.md",

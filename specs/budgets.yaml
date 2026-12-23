@@ -1,0 +1,37 @@
+# The most that each part of Raincoat may add to an app, in bytes. CI measures what a release
+# would ship and fails above a budget, and when a component or a theme has none
+# (tools/budgets, docs/adr/0022-size-budgets.md).
+#
+# A budget starts about a tenth above the size. When a change needs more, raise it here in the
+# same pull request and say what the size buys.
+
+# The JavaScript of each entry point on its own, with everything it needs except React, minified
+# and compressed with gzip; and the stylesheets, compressed.
+web:
+  all components: 46100
+  button: 12900
+  card: 12700
+  dialog: 29600
+  alert-dialog: 29900
+  sheet: 29900
+  input: 13500
+  toast: 26200
+  typography: 10800
+  tabs: 21700
+  ui.css: 8000
+  theme-base.css: 4600
+  theme-ink.css: 4500
+
+# The published archive of each module.
+android:
+  tokens: 234300
+  theme-base: 27600
+  theme-ink: 27300
+  ui: 308200
+
+# The code and constants of each module, built for release on macOS, for Apple silicon.
+ios:
+  Raincoat: 589000
+  RaincoatThemeBase: 50400
+  RaincoatThemeInk: 47300
+  RaincoatTokens: 183500

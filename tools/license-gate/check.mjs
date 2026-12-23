@@ -1,12 +1,16 @@
 #!/usr/bin/env node
-// The license gate for npm dependencies. Fails when any installed package carries a license
-// outside licenses/allowlist.yml: production dependencies against the "ship" scope,
-// development dependencies against the "dev" scope.
+// The license gate for npm dependencies, and for everything the Gradle builds download. Fails
+// when any of them carries a license outside licenses/allowlist.yml: npm's production
+// dependencies against the "ship" scope, and npm's development dependencies and Gradle's test
+// dependencies and plugins against the "dev" scope.
 //
-// Gradle and SwiftPM dependencies join the gate when those builds land (see ADR 0009).
+// What ships with the Android modules is checked against "ship" by `./gradlew licensee`. The
+// Swift package has no dependencies. See ADRs 0014 and 0023.
 import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { componentsWithCode, gradleRows, recordProblems } from "./gradle.mjs";
 import { evaluate, flattenReport, loadAllowlist, loadCurations } from "./lib.mjs";
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -35,11 +39,19 @@ function report(flag) {
 }
 
 let failed = false;
-for (const [scope, flag] of [
-  ["ship", "--prod"],
-  ["dev", "--dev"],
+
+const recorded = JSON.parse(readFileSync(join(repoRoot, "licenses/gradle.json"), "utf8"));
+const metadata = readFileSync(join(repoRoot, "gradle/verification-metadata.xml"), "utf8");
+for (const problem of recordProblems(recorded, componentsWithCode(metadata))) {
+  failed = true;
+  console.error(`licenses/gradle.json: ${problem}. Run pnpm gradle:lock.`);
+}
+
+for (const [source, scope, rows] of [
+  ["npm", "ship", report("--prod")],
+  ["npm", "dev", report("--dev")],
+  ["Gradle", "dev", gradleRows(recorded)],
 ]) {
-  const rows = report(flag);
   const { violations, problems } = evaluate({ rows, scope, allowlist, curations, today });
   for (const problem of problems) {
     failed = true;
@@ -47,12 +59,14 @@ for (const [scope, flag] of [
   }
   if (violations.length > 0) {
     failed = true;
-    console.error(`\n${violations.length} package(s) fail the "${scope}" license allowlist:`);
+    console.error(
+      `\n${violations.length} ${source} package(s) fail the "${scope}" license allowlist:`,
+    );
     for (const item of violations) {
       console.error(`  ${item.name}@${item.version}  ${item.license}  (${item.why})`);
     }
   } else {
-    console.log(`${scope}: ${rows.length} package(s) checked, all allowed.`);
+    console.log(`${source}, ${scope}: ${rows.length} package(s) checked, all allowed.`);
   }
 }
 

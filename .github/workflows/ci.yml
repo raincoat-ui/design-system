@@ -107,8 +107,11 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
-      - name: Scan the lockfile for known vulnerabilities
+      - name: Scan the npm packages for known vulnerabilities
         run: node tools/ci/run-tool.mjs osv-scanner scan source --config osv-scanner.toml --lockfile pnpm-lock.yaml
+      - name: Scan what the Gradle builds download for known vulnerabilities
+        if: ${{ !cancelled() }}
+        run: node tools/gradle/scan.mjs
 
   swift-linux:
     name: swift tokens (linux)
@@ -130,7 +133,10 @@ jobs:
 
   swift-macos:
     name: swift package (macos)
-    runs-on: macos-26
+    # The Intel machine of the same image. GitHub is short of Apple silicon ones, and cancels a job
+    # that waits too long for one. The jobs that draw or run the app on a simulator need those: the
+    # snapshots were recorded there. Nothing here depends on the processor.
+    runs-on: macos-26-intel
     timeout-minutes: 25
     permissions:
       contents: read
@@ -158,6 +164,19 @@ jobs:
       # Each theme is a product an app can link alone.
       - name: Build each theme product on its own
         run: node tools/release/consumers/themes-alone.mjs --swift build/release/design-system-swift
+      # What the package adds to an app, against specs/budgets.yaml. The check reads that file with
+      # a package of this repository, which nothing before here needs.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Check the size budgets
+        run: node tools/budgets/check.mjs ios
 
   kotlin:
     name: android modules
@@ -172,6 +191,8 @@ jobs:
           persist-credentials: false
       - name: Verify the Gradle wrapper
         run: sha256sum --check gradle/wrapper/gradle-wrapper.jar.sha256
+      - name: Keep Gradle from deleting downloads it still needs
+        run: install -D --target-directory="$HOME/.gradle/init.d" tools/gradle/keep-downloads.init.gradle.kts
       # Robolectric downloads the Android runtime it tests against when the tests start, outside
       # Gradle, into ~/.m2. Without a cache, a rate limit at Maven's mirror fails the tests. The
       # restore key lets a changed build file start from the previous downloads.
@@ -183,7 +204,7 @@ jobs:
             ~/.gradle/caches
             ~/.gradle/wrapper
             ~/.m2/repository/org/robolectric
-          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
           restore-keys: gradle-${{ runner.os }}-
       # The token and theme modules are plain Kotlin. The Compose components are an Android
       # library, built with the Android SDK that the runner provides, and their tests run on
@@ -394,6 +415,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Verify the Gradle wrapper
         run: sha256sum --check gradle/wrapper/gradle-wrapper.jar.sha256
+      - name: Keep Gradle from deleting downloads it still needs
+        run: install -D --target-directory="$HOME/.gradle/init.d" tools/gradle/keep-downloads.init.gradle.kts
       - name: Cache Gradle downloads
         id: gradle-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -401,19 +424,27 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts') }}
+          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
           restore-keys: gradle-${{ runner.os }}-
       # As in the Android jobs, Gradle runs offline when the cache matched the build files exactly.
       # Here the scripts below start it, so a script of Gradle's own sets it for every run.
       - name: Run Gradle offline when the cache matched
         if: steps.gradle-cache.outputs.cache-hit == 'true'
         run: |
-          mkdir -p ~/.gradle/init.d
           echo 'gradle.startParameter.offline = true' > ~/.gradle/init.d/offline.gradle
       - name: Build everything a release publishes
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
           node tools/release/stage.mjs
+      # A second build, from a clone elsewhere on the machine, must give the same files, byte
+      # for byte (docs/adr/0021-reproducible-builds.md).
+      - name: Build the same commit again and compare every file
+        run: |
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          node tools/release/reproduce.mjs
+      # What the packages add to an app, against specs/budgets.yaml.
+      - name: Check the size budgets
+        run: node tools/budgets/check.mjs web android
       - name: Install the npm packages as an app would, and each theme on its own
         run: node tools/release/consumers/npm-check.mjs --tarballs build/release/npm
       - name: Build an Android app module against the staged Maven repository

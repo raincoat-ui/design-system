@@ -9,8 +9,10 @@
 pluginManagement {
     repositories {
         google()
-        mavenCentral()
+        // In the order of the repository's own build: the portal's files for some plugins are not
+        // the ones on Maven Central, and gradle/verification-metadata.xml has one checksum for each.
         gradlePluginPortal()
+        mavenCentral()
     }
 }
 
@@ -36,3 +38,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "raincoat-reference"
+
+apply(from = "../../gradle/patched.settings.gradle.kts")

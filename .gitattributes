@@ -13,5 +13,8 @@ licenses/ALLOWLIST.md linguist-generated=true
 packages/web-themes/*/theme.css linguist-generated=true
 **/Generated/** linguist-generated=true
 licenses/allowlist.json linguist-generated=true
+licenses/gradle.json linguist-generated=true
+gradle/verification-metadata.xml linguist-generated=true
+*gradle.lockfile linguist-generated=true
 *.bat text eol=crlf
 *.jar binary

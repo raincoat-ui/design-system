@@ -10,10 +10,13 @@
 //
 // The release workflow runs this, and so does every pull request, so a release is rehearsed
 // long before it happens. It needs a JDK and the Android SDK, as the Android build does.
+//
+// Building the same commit again gives the same files, byte for byte. reproduce.mjs checks it.
 import { spawnSync } from "node:child_process";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isPrerelease, releaseVersion, repoRoot } from "./lib.mjs";
+import { commitTime, isPrerelease, releaseVersion, repoRoot } from "./lib.mjs";
+import { restamp } from "./maven-repo.mjs";
 
 const out = join(repoRoot, "build/release");
 const version = releaseVersion();
@@ -40,17 +43,14 @@ run("Android modules", process.platform === "win32" ? "gradlew.bat" : "./gradlew
   "--console=plain",
   "--quiet",
 ]);
-node("Swift mirror tree", "swift-mirror.mjs", join(out, "design-system-swift"));
-// One file for the mirror tree, with fixed order and times so that it is the same every build.
-run("Swift mirror archive", "tar", [
-  "--create",
-  "--gzip",
-  "--file",
+// Publishing writes the repository's own metadata. This keeps the staged one the same every build.
+restamp(join(out, "maven"), commitTime());
+node(
+  "Swift mirror tree",
+  "swift-mirror.mjs",
+  join(out, "design-system-swift"),
   join(out, `design-system-swift-${version}.tar.gz`),
-  "--directory",
-  out,
-  "design-system-swift",
-]);
+);
 node("Bill of materials", "sbom.mjs", join(out, `raincoat-${version}.cdx.json`));
 
 const commit = spawnSync("git", ["rev-parse", "HEAD"], {

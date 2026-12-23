@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import {
   compareVersions,
@@ -24,11 +24,13 @@ import {
   VERSIONED,
   versionMentions,
 } from "./lib.mjs";
-import { add, artifacts, metadata } from "./maven-repo.mjs";
+import { add, artifacts, metadata, restamp } from "./maven-repo.mjs";
 import { entries, notes } from "./notes.mjs";
 import { promisedFiles, tarballProblems } from "./pack-npm.mjs";
+import { differences, digests } from "./reproduce.mjs";
+import { npmSteps, withdrawnNotes } from "./rollback.mjs";
 import { bom, mavenComponents, npmComponents } from "./sbom.mjs";
-import { writeMirror } from "./swift-mirror.mjs";
+import { archiveMirror, writeMirror } from "./swift-mirror.mjs";
 import {
   androidProperties,
   isVersion,
@@ -537,6 +539,77 @@ test("the Swift mirror holds the package at its root, and nothing that belongs t
   );
 });
 
+test("the mirror's archive is the same whenever, wherever, and by whomever it is packed", () => {
+  const pack = (files, { mask, time }) => {
+    const parent = temp();
+    const before = process.umask(mask);
+    for (const [file, content] of files) {
+      const path = join(parent, "design-system-swift", file);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, content);
+    }
+    process.umask(before);
+    const archive = join(parent, "mirror.tar.gz");
+    archiveMirror(join(parent, "design-system-swift"), archive, time);
+    return archive;
+  };
+  const files = [
+    ["Package.swift", "// the package"],
+    ["Sources/Raincoat/Button.swift", "struct Button {}"],
+    ["Sources/Raincoat/Card.swift", "struct Card {}"],
+    ["Sources/Raincoat+Tokens.swift", "// sorts beside the directory"],
+  ];
+  const time = new Date("2026-11-24T00:00:00Z");
+  const first = pack(files, { mask: 0o022, time });
+  const second = pack([...files].reverse(), { mask: 0o002, time });
+  assert.deepEqual(readFileSync(first), readFileSync(second));
+  const listed = spawnSync("tar", ["-tzf", first], { encoding: "utf8" }).stdout.trim().split("\n");
+  for (const [file] of files) assert.ok(listed.includes(`design-system-swift/${file}`), file);
+  assert.equal(new Set(listed).size, listed.length, "nothing is in the archive twice");
+});
+
+// Building a release again
+
+test("staged metadata carries the time of the commit, and not of the build", () => {
+  const staged = temp();
+  const dir = join(staged, "io/github/raincoat-ui/ui");
+  mkdirSync(join(dir, "0.1.0"), { recursive: true });
+  writeFileSync(join(dir, "0.1.0/ui-0.1.0.pom"), "<project/>");
+  writeFileSync(join(dir, "maven-metadata.xml"), "<lastUpdated>20261222202822</lastUpdated>");
+  restamp(staged, new Date("2026-11-24T21:52:06Z"));
+  const xml = readFileSync(join(dir, "maven-metadata.xml"), "utf8");
+  assert.match(xml, /<lastUpdated>20261124215206<\/lastUpdated>/);
+  assert.match(xml, /<version>0\.1\.0<\/version>/);
+  assert.equal(
+    readFileSync(join(dir, "maven-metadata.xml.sha256"), "utf8"),
+    createHash("sha256").update(xml).digest("hex"),
+  );
+});
+
+test("two builds are the same only when every file is in both, with the same bytes", () => {
+  const build = (files) => {
+    const dir = temp();
+    for (const [file, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      writeFileSync(join(dir, file), content);
+    }
+    return digests(dir);
+  };
+  const first = build({ "npm/a.tgz": "a", "npm/b.tgz": "b", "c.json": "c" });
+  assert.deepEqual(
+    differences(first, build({ "npm/a.tgz": "a", "npm/b.tgz": "b", "c.json": "c" })),
+    [],
+  );
+  assert.deepEqual(
+    differences(first, build({ "npm/a.tgz": "a", "npm/b.tgz": "!", "d.json": "d" })),
+    [
+      "c.json is only in the first build",
+      "d.json is only in the second build",
+      "npm/b.tgz differs",
+    ],
+  );
+});
+
 // The reference apps on a published release
 
 test("only a semantic version is ever written into a reference app", () => {
@@ -651,4 +724,45 @@ test("the iOS app is pointed at the Swift mirror, at exactly the version, and no
     () => projectWithMirror(project.replaceAll("../../packages/ios", "../Elsewhere"), "0.1.0"),
     /should refer to \.\.\/\.\.\/packages\/ios/,
   );
+});
+
+// Rolling back
+
+const onNpm = (name, tags, ...versions) => ({ name, tags, versions });
+
+test("rollback: every tag on the bad version goes back, and the bad version is deprecated", () => {
+  const steps = npmSteps({
+    bad: "1.1.0",
+    good: "1.0.0",
+    reason: "Buttons cannot be pressed.",
+    packages: [onNpm("react", { latest: "1.1.0", next: "1.1.0", old: "0.9.0" }, "1.0.0", "1.1.0")],
+  });
+  assert.deepEqual(steps, [
+    ["dist-tag", "add", "react@1.0.0", "latest"],
+    ["dist-tag", "add", "react@1.0.0", "next"],
+    ["deprecate", "react@1.1.0", "Buttons cannot be pressed. Use 1.0.0 instead."],
+  ]);
+});
+
+test("rollback: a package that is new in the bad version has nothing to go back to", () => {
+  const steps = npmSteps({
+    bad: "1.1.0",
+    good: "1.0.0",
+    reason: "It is broken.",
+    packages: [
+      onNpm("theme-new", { latest: "1.1.0" }, "1.1.0"),
+      onNpm("never-published", { latest: "1.0.0" }, "1.0.0"),
+    ],
+  });
+  assert.deepEqual(steps, [["deprecate", "theme-new@1.1.0", "It is broken."]]);
+});
+
+test("rollback: the notes say it once, however often it is run, and keep the rest", () => {
+  const notes = "> This is a prerelease.\n\n## Changes\n";
+  const once = withdrawnNotes({ notes, good: "1.0.0", reason: "It is broken." });
+  assert.equal(
+    once,
+    `> [!CAUTION]\n> Do not use this release. It is broken. Use 1.0.0 instead.\n\n${notes}`,
+  );
+  assert.equal(withdrawnNotes({ notes: once, good: "1.0.0", reason: "It is broken." }), once);
 });
