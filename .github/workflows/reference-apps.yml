@@ -133,14 +133,31 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIMULATOR" \
             -derivedDataPath build/reference-ios
       # A simulator that is still starting can refuse to launch the app, and has then hung the
-      # tests until the job timed out. So it is started first, and waited for.
+      # tests until the job timed out. So it is started first, and waited for. Even then iOS goes on
+      # setting itself up for minutes: widgets, wallpapers, search. On an Intel machine that has
+      # kept the app from launching. So the tests also wait, ten minutes at most, until most of
+      # that is done, which the load of the last minute shows.
       - name: Start the simulator
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
         run: |
-          (while sleep 15; do date -u; top -l 2 -s 2 -n 8 -o cpu -stats pid,command,cpu,mem | tail -n 20; done) > build/machine.log 2>&1 &
+          # What the machine is busy with. On a machine this busy, top itself has hung, so it gets
+          # thirty seconds, and the log goes on without it.
+          (while sleep 15; do
+            date -u
+            sysctl -n vm.swapusage
+            perl -e 'alarm 30; exec @ARGV' top -l 2 -s 2 -n 8 -o cpu -stats pid,command,cpu,mem > build/top.log || true
+            tail -n 20 build/top.log
+            ps -Aceo rss,comm -m | head -n 6 || true
+          done) > build/machine.log 2>&1 &
           xcrun simctl boot "$SIMULATOR"
           xcrun simctl bootstatus "$SIMULATOR" -b
+          for _ in $(seq 40); do
+            load=$(sysctl -n vm.loadavg | awk '{ print int($2) }')
+            echo "$(date -u +%T) load $load"
+            if [ "$load" -lt 100 ]; then break; fi
+            sleep 15
+          done
       # Each test has a time limit, and a test that fails is run once more: a second failure is
       # a real one. The test run's first launch of the app is slow, once: here it has taken more
       # than two minutes, and failed the first test although its own steps passed. So each test
