@@ -34,7 +34,7 @@ with git to go back.
 CI runs the same tests on every pull request, once for each theme, in the
 `reference app (ios, <theme>)` jobs, on Intel Macs. It starts the simulator and waits for it
 first, because a simulator that is still starting can refuse to launch the app, and then until iOS
-has mostly finished setting itself up. Each test may take two minutes, and a test that fails is run
+has mostly finished setting itself up. Each test may take five minutes, and a test that fails is run
 once more, so a second failure is a real one. The scheme has Xcode keep screenshots of a test, not a
 video: recording one takes processor time that these machines do not have to spare.
 

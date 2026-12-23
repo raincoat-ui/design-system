@@ -134,9 +134,9 @@ jobs:
             -derivedDataPath build/reference-ios
       # A simulator that is still starting can refuse to launch the app, and has then hung the
       # tests until the job timed out. So it is started first, and waited for. Even then iOS goes on
-      # setting itself up for minutes: widgets, wallpapers, search. On an Intel machine that has
-      # kept the app from launching. So the tests also wait, ten minutes at most, until most of
-      # that is done, which the load of the last minute shows.
+      # setting itself up for some ten minutes: widgets, wallpapers, search. The tests wait, ten
+      # minutes at most, until most of that is done, which the load of the last minute shows: it
+      # takes no longer in all, because every test then runs faster.
       - name: Start the simulator
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
@@ -159,10 +159,14 @@ jobs:
             sleep 15
           done
       # Each test has a time limit, and a test that fails is run once more: a second failure is
-      # a real one. The test run's first launch of the app is slow, once: here it has taken more
-      # than two minutes, and failed the first test although its own steps passed. So each test
-      # class launches the app once before its first test, outside every test's limit
-      # (ReferenceAppTestCase.swift in apps/reference-ios).
+      # a real one. The limit is there for a test that hangs, so it is well above the two and a
+      # half minutes that the slowest one has taken here. When a test goes over its limit, Xcode
+      # collects diagnostics. With a limit of two minutes, that kept the app from launching for
+      # minutes, and failed the next test twice.
+      #
+      # The test run's first launch of the app is slow, once: here it has taken more than two
+      # minutes. So each test class launches the app once before its first test, outside every
+      # test's limit (ReferenceAppTestCase.swift in apps/reference-ios).
       - name: Run the UI tests on the simulator
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
@@ -174,12 +178,12 @@ jobs:
             -derivedDataPath build/reference-ios \
             -resultBundlePath build/reference-ios/results.xcresult \
             -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 120 \
-            -maximum-test-execution-time-allowance 240 \
+            -default-test-execution-time-allowance 300 \
+            -maximum-test-execution-time-allowance 600 \
             -retry-tests-on-failure \
             -test-iterations 2
-      - name: Show how busy the machine was
-        if: ${{ !cancelled() }}
+      - name: Show how busy the machine was when a test fails
+        if: failure()
         run: cat build/machine.log
       - name: Keep the test results when a test fails
         if: failure()
