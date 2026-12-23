@@ -412,16 +412,19 @@ inside the tab.</li>
 <li>On Android, place <code dir="auto">RaincoatToastHost</code> above the bar, as you would a snackbar host.</li>
 </ul>
 <div class="sl-heading-wrapper level-h3"><h3 id="with-a-dialog-or-sheet">With a dialog or sheet</h3><a class="sl-anchor-link" href="#with-a-dialog-or-sheet"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “With a dialog or sheet”</span></a></div>
-<p>On the web, a toast shown while a dialog or sheet is open appears above it. On iOS and Android it
-appears on the screen behind, where the dialog covers it and its buttons cannot be reached. This
-is tracked in <a href="https://github.com/raincoat-ui/design-system/issues/68">issue 68</a>.</p>
+<p>A toast shown while a dialog or sheet is open appears above it: at the bottom of the window on the
+web and Android, and at the bottom of the sheet on iOS. When the dialog closes first, the toast
+stays on the screen for the time it has left.</p>
 <ul>
 <li>When an action closes the dialog, close it, then show the toast. On Android, show it from the
 screen’s coroutine scope: a scope remembered in the dialog ends when the dialog closes, and the
 toast with it.</li>
-<li>When the dialog stays open, show the result in the dialog, such as a button that reads “Link
-copied”.</li>
-<li>Do not put a toast host inside a dialog or sheet.</li>
+<li>When the dialog stays open, prefer to show the result in the dialog, such as a button that reads
+“Link copied”. A toast there can cover the dialog’s own buttons until it closes.</li>
+<li>Do not put a toast host inside a dialog or sheet. The screen’s host reaches it: on iOS, present
+the dialog from inside the host, and on Android, use both in the same <code dir="auto">RaincoatTheme</code>.</li>
+<li>On iOS nothing can be drawn over an alert dialog, which is the system’s. A toast waits behind
+it, with its time stopped.</li>
 </ul>
 <div class="sl-heading-wrapper level-h3"><h3 id="do-and-dont">Do and don’t</h3><a class="sl-anchor-link" href="#do-and-dont"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Do and don’t”</span></a></div>
 <table>
