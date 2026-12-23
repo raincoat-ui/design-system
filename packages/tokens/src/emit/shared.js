@@ -158,3 +158,13 @@ export const expectedEntries = (tokens) =>
       token.id,
       canonical(resolvedType(token.id, tokens), resolveToken(token.id, tokens)),
     ]);
+
+/** A Swift string literal of `text`, such as a deprecation message. */
+export const swiftString = (text) =>
+  `"${String(text).replace(/[\\"]/g, "\\$&").replace(/\n/g, "\\n")}"`;
+
+/** A Kotlin string literal of `text`, with `$` escaped so that nothing is interpolated. */
+export const kotlinString = (text) =>
+  `"${String(text)
+    .replace(/[\\"$]/g, "\\$&")
+    .replace(/\n/g, "\\n")}"`;

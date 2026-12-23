@@ -26,6 +26,7 @@ Versions and licenses quoted in these records were verified on the date of the r
 | [0017](0017-release-pipeline.md)                  | The release pipeline                                                        |
 | [0018](0018-theme-directories-and-theme-packs.md) | A theme is a directory the build reads; theme packs use the published build |
 | [0019](0019-visual-snapshots.md)                  | Visual snapshots: one matrix from the specs, baselines recorded in CI       |
+| [0020](0020-deprecation-tooling.md)               | Deprecation tooling: markers from the source, a removal check               |
 | [0021](0021-reproducible-builds.md)               | Building the same commit again gives the same release, byte for byte        |
 | [0022](0022-size-budgets.md)                      | Performance budgets are size budgets, for each component                    |
 | [0023](0023-gradle-dependencies.md)               | Gradle's dependencies are locked, checked, license-gated, and scanned       |

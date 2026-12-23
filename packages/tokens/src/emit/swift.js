@@ -14,6 +14,7 @@ import {
   permutations,
   points,
   seconds,
+  swiftString,
   tidy,
   tree,
   weight,
@@ -116,17 +117,52 @@ const members = (node) => [
     segment: leaf.segment,
     swiftType: swiftTypeOf(leaf.type),
     description: leaf.token.description,
+    deprecated: leaf.token.deprecated,
+    renamed: sameGroupRename(leaf.token),
   })),
 ];
 
+/** The member a renamed token's alias was renamed to, when it is in the same group. */
+function sameGroupRename(token) {
+  if (!token.renamedTo) return undefined;
+  const to = token.renamedTo.split(".");
+  const from = token.path;
+  const sameGroup =
+    to.length === from.length && to.slice(0, -1).every((segment, i) => segment === from[i]);
+  return sameGroup ? member(to.at(-1)) : undefined;
+}
+
+/**
+ * A deprecated token is stored under `_<name>` and read through a deprecated property, so
+ * that the generated initializer and flattened() use it without a warning, and an app's code
+ * that reads it gets one.
+ */
+const storage = (segment) => `_${member(segment)}`;
+
+function availability({ deprecated, renamed }) {
+  const message = typeof deprecated === "string" ? `, message: ${swiftString(deprecated)}` : "";
+  const rename = renamed ? `, renamed: ${swiftString(renamed)}` : "";
+  return `@available(*, deprecated${message}${rename})`;
+}
+
 function structBody(node) {
   const list = members(node);
-  const properties = list.flatMap(({ segment, swiftType, description }) => [
-    ...(description ? [`/// ${description}`] : []),
-    `public let ${declared(segment)}: ${swiftType}`,
-  ]);
+  const properties = list.flatMap((item) => {
+    const { segment, swiftType, description, deprecated } = item;
+    const doc = description ? [`/// ${description}`] : [];
+    if (deprecated === undefined) return [...doc, `public let ${declared(segment)}: ${swiftType}`];
+    return [
+      ...doc,
+      availability(item),
+      `public var ${declared(segment)}: ${swiftType} { ${storage(segment)} }`,
+      `let ${storage(segment)}: ${swiftType}`,
+    ];
+  });
   const parameters = list.map(({ segment, swiftType }) => `${declared(segment)}: ${swiftType}`);
-  const assignments = list.map(({ segment }) => `self.${member(segment)} = ${declared(segment)}`);
+  const assignments = list.map(
+    ({ segment, deprecated }) =>
+      `self.${deprecated === undefined ? member(segment) : storage(segment)} = ${declared(segment)}`,
+  );
   return [
     ...properties,
     "",
@@ -151,7 +187,11 @@ export function tokenSetSwift(files) {
     );
   const flattened = [...groupsOf(top)]
     .flatMap((node) => node.leaves)
-    .map(({ token }) => `"${token.id}": TokenFormat.string(${token.path.map(member).join(".")}),`);
+    .map(({ token }) => {
+      const path = token.path.map(member);
+      if (token.deprecated !== undefined) path[path.length - 1] = storage(token.path.at(-1));
+      return `"${token.id}": TokenFormat.string(${path.join(".")}),`;
+    });
 
   return `${HEADER}
 
