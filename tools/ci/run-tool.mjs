@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { download } from "./download.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, "../..");
@@ -51,9 +52,7 @@ async function ensureTool(name) {
   const existing = existsSync(installDir) ? findBinary(installDir, tool.binary) : null;
   if (existing) return existing;
 
-  const response = await fetch(asset.url, { redirect: "follow" });
-  if (!response.ok) fail(`download of ${asset.url} failed with HTTP ${response.status}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
+  const bytes = await download(asset.url).catch((error) => fail(error.message));
   const digest = createHash("sha256").update(bytes).digest("hex");
   if (digest !== asset.sha256) {
     fail(`checksum mismatch for ${name} ${tool.version}: expected ${asset.sha256}, got ${digest}`);
