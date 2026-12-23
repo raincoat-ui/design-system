@@ -53,3 +53,12 @@ updates:
     groups:
       gradle:
         patterns: ["*"]
+    ignore:
+      # Held back on purpose. Both raise what an app that uses Raincoat needs: a newer Kotlin
+      # compiler, and compile SDK 37.1. This Compose also deprecates the text field that Input is
+      # built on, so Input moves to the new one first. Patches to the current versions still come.
+      # Remove these entries with that change.
+      - dependency-name: "org.jetbrains.kotlin*"
+        versions: [">=2.5.0"]
+      - dependency-name: androidx.compose:compose-bom
+        versions: [">=2026.12.00"]

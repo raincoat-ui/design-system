@@ -1,9 +1,23 @@
-import { Button, ToastProvider, useToast } from "@raincoat-ui/react";
+import {
+  Button,
+  Dialog,
+  DialogBody,
+  DialogClose,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+  Text,
+  ToastProvider,
+  useToast,
+} from "@raincoat-ui/react";
 import { useState } from "react";
 
 /**
  * The buttons that show toasts. Each kind of toast in the spec has one: without an action, with
- * an action, and two in a row, the second waiting in the queue.
+ * an action, and two in a row, the second waiting in the queue. The last opens a dialog that
+ * stays open when its draft is saved, and the toast is drawn over it.
  */
 function Actions({ act }: { act: (name: string) => void }) {
   const toast = useToast();
@@ -33,6 +47,36 @@ function Actions({ act }: { act: (name: string) => void }) {
       >
         Copy two links
       </Button>
+      <Dialog>
+        <DialogTrigger asChild>
+          <Button variant="secondary">Edit address</Button>
+        </DialogTrigger>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle level={2}>Address</DialogTitle>
+          </DialogHeader>
+          <DialogBody>
+            <Text>12 Harbour Street</Text>
+          </DialogBody>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button>Cancel</Button>
+            </DialogClose>
+            <Button
+              variant="primary"
+              onClick={() =>
+                toast.show({
+                  message: "Draft saved",
+                  action: { label: "Undo", onClick: () => act("Undo draft") },
+                  closeLabel: "Close",
+                })
+              }
+            >
+              Save draft
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

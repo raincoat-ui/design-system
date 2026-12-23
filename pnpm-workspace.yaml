@@ -20,6 +20,9 @@ saveExact: true
 # so the optional dependency is left out rather than excepted.
 ignoredOptionalDependencies:
   - sharp
+  # Records the screen while @guidepup/setup prepares a Mac, with a bundled FFmpeg, which is
+  # GPL-3.0-or-later. Nothing here records.
+  - "@guidepup/record"
 
 # Dependency install scripts are blocked unless reviewed here.
 strictDepBuilds: true
