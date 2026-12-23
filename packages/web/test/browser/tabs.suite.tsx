@@ -1049,12 +1049,25 @@ export function describeTabs(environment: string) {
         const wide = screen.getByRole("tab", { name: labels[1] }).element();
         expect(wide.getBoundingClientRect().width).toBeGreaterThan(list.clientWidth);
 
+        // The browser reports a scroll at its next frame, and a button goes or comes after that. So
+        // wait until the buttons are those for where the list is, however long that takes. The list
+        // counts as at its start or end within a pixel, as in the component.
+        const buttonsAreUpToDate = () =>
+          expect
+            .poll(() => {
+              const { progress, scrollWidth, clientWidth } = position();
+              const atStart = progress <= 1;
+              const atEnd = progress >= scrollWidth - clientWidth - 1;
+              return shown(start) === !atStart && shown(end) === !atEnd;
+            })
+            .toBe(true);
+
         // Each click moves the list on, until it reaches its end and the button goes.
         for (let click = 0; click < 20 && shown(end); click++) {
           const before = position().progress;
           await userEvent.click(end);
           await expect.poll(position).toSatisfy(({ progress }) => progress > before);
-          await settle(50);
+          await buttonsAreUpToDate();
         }
         expect(shown(end), JSON.stringify(position())).toBe(false);
         expect(shownInList(screen.getByRole("tab", { name: "Warranty" }).element())).toBe(true);
@@ -1064,7 +1077,7 @@ export function describeTabs(environment: string) {
           const before = position().progress;
           await userEvent.click(start);
           await expect.poll(position).toSatisfy(({ progress }) => progress < before);
-          await settle(50);
+          await buttonsAreUpToDate();
         }
         expect(shown(start), JSON.stringify(position())).toBe(false);
         expect(Math.abs(position().progress), JSON.stringify(position())).toBeLessThanOrEqual(1);
