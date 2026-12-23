@@ -147,7 +147,7 @@ jobs:
           disable-animations: false
           script: |
             adb install -r build/engine.apk
-            adb install -r apps/reference-android/build/outputs/apk/debug/reference-android-debug.apk
+            adb install -r apps/reference-android/build/outputs/apk/debug/raincoat-reference-debug.apk
             node apps/screen-readers/android/listen.mjs build/heard
       - name: Keep what was heard
         if: always()

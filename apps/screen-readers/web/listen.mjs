@@ -30,7 +30,8 @@ if (!process.env.CI) {
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const reader = readerName === "nvda" ? guidepup.nvda : guidepup.voiceOver;
-const keys = reader.keyboardCommands ?? reader.keyCodeCommands;
+/** The reader's own key commands. VoiceOver has them only once it has started. */
+let keys;
 
 /** How each browser is started, with a profile of its own that asks no questions. */
 const browsers = {
@@ -221,6 +222,7 @@ async function toFront() {
 
 let failed = 0;
 await reader.start({ capture: true });
+keys = reader.keyboardCommands ?? reader.keyCodeCommands;
 try {
   const [program, ...options] = browsers[browserName](`${page.url}/`);
   const opened = page.opened();
