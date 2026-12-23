@@ -1,23 +1,32 @@
-# The manual accessibility audit
+# The accessibility audit
 
 The tests check what assistive technology is told: names, roles, states, focus, touch targets, and
-contrast, on every platform, on every pull request. They cannot check what a person hears and
-whether it makes sense. This audit does, and only a person can do it, with the assistive technology
-itself, on real devices.
+contrast, on every platform, on every pull request. They cannot check what is then heard, and whether
+it makes sense. This audit does, with the assistive technology itself.
 
 Do it before a stable release, and again for each component whose behavior changed since.
 
-**Status: not done yet.** Nobody has gone through it. Milestone 4 needs it
-([roadmap](../roadmap.md)).
+STATUS
+
+## Who does it
+
+There are two ways, and the second does not replace the first.
+
+- **A person, on real devices,** preferably one who uses the assistive technology every day. Only
+  this tells how the apps sound, how they behave on a real phone, and what they are like to use.
+- **The [screen readers](../../apps/screen-readers/README.md) workflow.** It goes through the reference
+  apps with the real NVDA, VoiceOver, and TalkBack, on virtual machines, and writes down every word.
+  Somebody then reads the words next to the specs. It finds what is missing, wrong, said twice, or
+  out of reach. It says nothing about the voice, a real device, or a person's experience.
 
 ## What to use
 
-| Platform | Assistive technology                            | Where                                     |
-| -------- | ----------------------------------------------- | ----------------------------------------- |
-| iOS      | VoiceOver; Full Keyboard Access with a keyboard | An iPhone: the simulator has no VoiceOver |
-| Android  | TalkBack; Switch Access or a keyboard           | A phone with Android 13 or later          |
-| Web      | VoiceOver with Safari on a Mac                  | The Vite reference app                    |
-| Web      | NVDA with Firefox or Chrome on Windows          | The Vite reference app                    |
+| Platform | Assistive technology                            | Where                            | In the workflow           |
+| -------- | ----------------------------------------------- | -------------------------------- | ------------------------- |
+| iOS      | VoiceOver; Full Keyboard Access with a keyboard | An iPhone                        | VoiceOver, in a simulator |
+| Android  | TalkBack; Switch Access or a keyboard           | A phone with Android 13 or later | TalkBack, in an emulator  |
+| Web      | VoiceOver with Safari on a Mac                  | The Vite reference app           | Yes                       |
+| Web      | NVDA with Firefox or Chrome on Windows          | The Vite reference app           | Yes, with both            |
 
 Use the reference apps, which show every state of every component. `<screen>` is `button`, `input`,
 `card`, `dialog`, `tabs`, `toast`, or `typography`.
@@ -105,4 +114,5 @@ or with what was wrong. File every fault as an issue of its own, labelled `acces
 was heard and what should have been. A fault that stops someone from finishing a task counts as
 high severity, and holds the release.
 
-Then replace the status above with the date, the version, and a link to the issue.
+Then replace the status above with the date, the version, who or what did it, what was left out, and a
+link to the issue.

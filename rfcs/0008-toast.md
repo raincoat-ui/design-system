@@ -202,3 +202,16 @@ could not be seen or used, and could close unseen
 On iOS the toast could instead have had a window of its own above every sheet. That keeps it at the
 bottom of the screen, but a second window takes part in touch handling, the keyboard, rotation, and
 VoiceOver's order on its own terms, which is more to get wrong than a toast in the sheet's own view.
+
+### 2026-12-23: a toast and an open dialog, on the web
+
+The amendment above was wrong about the web. There the dialog's scrim covered the toast, so a click
+on its action closed the dialog, and the dialog took back the focus that F8 gave the toast
+([issue 97](https://github.com/raincoat-ui/design-system/issues/97)). The accessibility audit found it.
+What was decided holds on the web too, and for the keyboard:
+
+| Aspect | Decision                                                                                                                                          |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F8     | Moves focus from the open dialog to the toast, and back to where it was in the dialog                                                             |
+| Tab    | Past the toast's last button, or back past the toast, goes to where focus was in the dialog. The page behind stays out of reach                   |
+| Closed | When the toast closes while focus is in it, by its action, its close button, or Escape, focus goes back to where it was in the dialog, still open |
