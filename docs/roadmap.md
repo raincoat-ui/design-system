@@ -328,7 +328,19 @@ What M3 built, six components beside the Button, on three platforms:
     no space between them and almost none above and below
     ([issue 69](https://github.com/raincoat-ui/design-system/issues/69)).
 
-M4 is in progress. Done so far:
+M4 is in progress. Its exit criteria so far:
+
+- **A prerelease has been rolled back in rehearsal.** On 2026-12-22, from 0.1.0-next.5 back to
+  0.1.0-next.4, on a private npm registry with the published packages. The
+  [runbook](maintaining/runbook.md) has the steps and what happened. The login on npmjs.com and the
+  change to the notes on GitHub were not part of it.
+- **Reproducible-build checks pass.** The release rehearsal, a required job, builds every published
+  file twice, from two clones, and compares them byte for byte
+  ([ADR 0021](adr/0021-reproducible-builds.md)).
+- **No high-severity findings are open** in what is scanned: the npm packages, and since M4 also what
+  the Gradle builds download. The manual accessibility audit, below, may still add some.
+
+Also done:
 
 - **Deprecation tooling** ([ADR 0020](adr/0020-deprecation-tooling.md)). Tokens take
   `$deprecated`, and `tokens/renames.json` keeps a renamed token's old name as a deprecated
@@ -336,3 +348,22 @@ M4 is in progress. Done so far:
   types, and the documentation site mark each one with its message. `pnpm deprecations:check`
   compares the source with the release tags in CI and blocks a removal that the deprecation
   policy does not allow yet.
+- **Size budgets** ([ADR 0022](adr/0022-size-budgets.md)). `specs/budgets.yaml` says how much each
+  component, stylesheet, and module may add to an app on each platform. CI measures them, and fails
+  above a budget and for anything that has none.
+- **Gradle dependencies** ([ADR 0023](adr/0023-gradle-dependencies.md)). Every version is locked,
+  every file is checked against a recorded checksum, and what builds and tests the Android modules
+  passes a license gate and the vulnerability scan. The first scan found 18 known vulnerabilities in
+  tools and test libraries, none in what ships. All are fixed.
+- [0.1.0-next.6](https://github.com/raincoat-ui/design-system/releases/tag/v0.1.0-next.6), with the
+  fixes of the two limitations above, was published on 2026-12-23.
+  [Its release run](https://github.com/raincoat-ui/design-system/actions/runs/51227260967) installed it
+  from npm, the Maven repository, and the Swift mirror, and the reference apps passed their tests
+  on it: web, Android, and iOS, in both themes. GitHub had no machine for the iOS jobs at first, so
+  they ran on later attempts.
+
+Not done:
+
+- **The manual accessibility audit.** It needs a person with a screen reader and the devices. The
+  [protocol](maintaining/accessibility-audit.md) says what to try and how to record it. M4 is complete
+  when it is done and what it finds of high severity is fixed.
