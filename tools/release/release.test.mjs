@@ -25,7 +25,7 @@ import {
   versionMentions,
 } from "./lib.mjs";
 import { add, artifacts, metadata, restamp } from "./maven-repo.mjs";
-import { entries, notes } from "./notes.mjs";
+import { entries, merge, notes } from "./notes.mjs";
 import { promisedFiles, tarballProblems } from "./pack-npm.mjs";
 import { differences, digests } from "./reproduce.mjs";
 import { npmSteps, withdrawnNotes } from "./rollback.mjs";
@@ -331,19 +331,41 @@ test("release notes merge the changelogs and say how to install and verify", () 
     "",
     "- 54629f3: The first prerelease. It contains",
     "  the Button.",
-    "- A second change.",
+    "- A second change:",
+    "  - One part of it, which",
+    "    wraps.",
+    "  - Another part.",
+    "",
+    "  A last word on",
+    "  it.",
+    "",
+    "### Patch Changes",
+    "",
+    "- A small one.",
     "",
   ].join("\n");
   assert.deepEqual(entries(changelog, "0.1.0-next.0"), [
-    "The first prerelease. It contains the Button.",
-    "A second change.",
+    { kind: "minor", text: "The first prerelease. It contains the Button." },
+    {
+      kind: "minor",
+      text: [
+        "A second change:",
+        "  - One part of it, which wraps.",
+        "  - Another part.",
+        "",
+        "  A last word on it.",
+      ].join("\n"),
+    },
+    { kind: "patch", text: "A small one." },
   ]);
-  assert.deepEqual(entries(changelog, "0.1.0-next.1"), ["Fix the focus ring."]);
+  assert.deepEqual(entries(changelog, "0.1.0-next.1"), [
+    { kind: "patch", text: "Fix the focus ring." },
+  ]);
   assert.deepEqual(entries(changelog, "9.9.9"), []);
 
   const text = notes({
     version: "0.1.0-next.0",
-    changes: ["The first prerelease."],
+    changes: [{ kind: "minor", text: "The first prerelease." }],
     npmPending: ["@raincoat-ui/react"],
   });
   assert.match(text, /^> This is a prerelease\./);
@@ -366,6 +388,27 @@ test("release notes merge the changelogs and say how to install and verify", () 
   assert.doesNotMatch(
     notes({ version: "1.0.0", changes: [] }),
     /prerelease|Not on npm|Not in the Swift mirror/,
+  );
+});
+
+test("release notes show a change once, and put the kinds of change under headings", () => {
+  const changes = merge([
+    [
+      { kind: "patch", text: "In both." },
+      { kind: "patch", text: "Small." },
+    ],
+    [
+      { kind: "minor", text: "In both." },
+      { kind: "major", text: "Large." },
+    ],
+  ]);
+  assert.match(
+    notes({ version: "1.0.0", changes }),
+    /## Changes\n\n### Major changes\n\n- Large\.\n\n### Minor changes\n\n- In both\.\n\n### Patch changes\n\n- Small\.\n\n## Install/,
+  );
+  assert.match(
+    notes({ version: "1.0.0", changes: [{ kind: "minor", text: "Alone." }] }),
+    /## Changes\n\n- Alone\.\n\n## Install/,
   );
 });
 
