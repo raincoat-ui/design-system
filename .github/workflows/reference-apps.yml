@@ -214,6 +214,9 @@ jobs:
         run: sha256sum --check gradle/wrapper/gradle-wrapper.jar.sha256
       - name: Keep Gradle from deleting downloads it still needs
         run: install -D --target-directory="$HOME/.gradle/init.d" tools/gradle/keep-downloads.init.gradle.kts
+      # A run that installs the published modules does not build ours, so its downloads lack the
+      # plugins that takes. It has a key of its own: under a shared one, its cache could be the exact
+      # match that has the steps below build our modules offline.
       - name: Cache Gradle downloads
         id: gradle-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -221,8 +224,10 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-emulator-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
-          restore-keys: gradle-emulator-${{ runner.os }}-
+          key: gradle-emulator-${{ runner.os }}-${{ inputs.tree && 'checkout' || 'published' }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
+          restore-keys: |
+            gradle-emulator-${{ runner.os }}-${{ inputs.tree && 'checkout' || 'published' }}-
+            gradle-emulator-${{ runner.os }}-
       # The emulator needs hardware acceleration, which the runner allows once KVM is opened up.
       - name: Let the emulator use KVM
         run: |
