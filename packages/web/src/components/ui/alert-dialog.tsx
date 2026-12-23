@@ -7,6 +7,7 @@
 // tokens with the Dialog (dialog.tsx) and always has the small width.
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import type * as React from "react";
+import { ToastsInReach } from "../../lib/toast-region.js";
 import { cn } from "../../lib/utils.js";
 import { Button, type ButtonProps } from "./button.js";
 import {
@@ -110,6 +111,7 @@ function AlertDialogContent({
         data-scroll={layout.scroll}
         {...props}
       >
+        <ToastsInReach />
         <ModalContext value={{ layout, keyboard: focus.keyboard }}>{children}</ModalContext>
       </AlertDialogPrimitive.Content>
     </AlertDialogPrimitive.Portal>

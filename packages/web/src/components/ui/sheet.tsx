@@ -10,6 +10,7 @@
 import { Dialog as SheetPrimitive } from "radix-ui";
 import * as React from "react";
 import { SHEET_EDGE_DEFAULT, type SheetEdge } from "../../generated/specs.js";
+import { ToastsInReach } from "../../lib/toast-region.js";
 import { cn } from "../../lib/utils.js";
 import {
   containerClasses,
@@ -192,6 +193,7 @@ function SheetContent({
         data-scroll={layout.scroll}
         {...props}
       >
+        <ToastsInReach />
         <ModalContext value={{ closeLabel, layout, keyboard: focus.keyboard }}>
           {children}
         </ModalContext>

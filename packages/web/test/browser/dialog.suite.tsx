@@ -225,9 +225,9 @@ function FilterSheet({
 }
 
 /** A toast with an action, which stays until it is used or closed. */
-const toastWithUndo = (message: string): ToastOptions => ({
+const toastWithUndo = (message: string, onUndo = () => {}): ToastOptions => ({
   message,
-  action: { label: "Undo", onClick: () => {} },
+  action: { label: "Undo", onClick: onUndo },
   closeLabel: "Dismiss",
 });
 
@@ -263,15 +263,17 @@ function ToastPage({ children }: { children: ReactNode }) {
  */
 function ReportDialog({
   sheet = false,
+  onUndo,
   onOpenChange,
   onEscapeKeyDown,
 }: {
   sheet?: boolean;
+  onUndo?: () => void;
   onOpenChange?: (open: boolean) => void;
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
 }) {
   const toast = useToast();
-  const archive = () => toast.show(toastWithUndo("Report archived"));
+  const archive = () => toast.show(toastWithUndo("Report archived", onUndo));
   const trigger = <Button>Open the report</Button>;
   const archiveButton = <Button onClick={archive}>Archive</Button>;
   if (sheet) {
@@ -668,6 +670,99 @@ export function describeDialog(environment: string) {
         await userEvent.keyboard("{Escape}");
         expect(onOpenChange).toHaveBeenCalledWith(false);
         await expect.element(page.getByRole("dialog")).toBeVisible();
+      });
+    });
+
+    describe("a toast over an open dialog", () => {
+      const button = (name: string) => page.getByRole("button", { name });
+
+      describe.each([
+        ["dialog", false],
+        ["sheet", true],
+      ])("a %s", (_kind, sheet) => {
+        test("the toast is drawn above the scrim, and its action runs without closing what is open", async () => {
+          const onOpenChange = vi.fn();
+          const onUndo = vi.fn();
+          await render(
+            <ToastPage>
+              <ReportDialog sheet={sheet} onUndo={onUndo} onOpenChange={onOpenChange} />
+            </ToastPage>,
+          );
+          await button("Open the report").click();
+          await button("Archive").click();
+          await expect.element(button("Undo")).toBeVisible();
+          await settled(openToast() as HTMLElement);
+          // What a press at the middle of Undo lands on.
+          const undo = button("Undo").element();
+          const { left, top, width, height } = rect(undo as HTMLElement);
+          expect(undo.contains(document.elementFromPoint(left + width / 2, top + height / 2))).toBe(
+            true,
+          );
+          await button("Undo").click();
+          expect(onUndo).toHaveBeenCalledTimes(1);
+          await expect.poll(openToast).toBeNull();
+          expect(onOpenChange.mock.calls).toEqual([[true]]);
+          // Focus has not been lost to the page behind.
+          await expect.element(button("Archive")).toHaveFocus();
+        });
+
+        test("F8 moves focus to the toast, and F8, or Tab past its ends, moves it back", async () => {
+          await render(
+            <ToastPage>
+              <ReportDialog sheet={sheet} />
+            </ToastPage>,
+          );
+          await button("Open the report").click();
+          await button("Archive").click();
+          await expect.poll(openToast).not.toBeNull();
+          await userEvent.keyboard("{F8}");
+          expect(document.activeElement).toBe(openToast());
+          await userEvent.keyboard("{F8}");
+          await expect.element(button("Archive")).toHaveFocus();
+
+          await userEvent.keyboard("{F8}");
+          await userEvent.tab();
+          await expect.element(button("Undo")).toHaveFocus();
+          await userEvent.tab();
+          await expect.element(button("Dismiss")).toHaveFocus();
+          await userEvent.tab();
+          await expect.element(button("Archive")).toHaveFocus();
+
+          await userEvent.keyboard("{F8}");
+          await userEvent.tab({ shift: true });
+          await expect.element(button("Archive")).toHaveFocus();
+          expect(openToast()).not.toBeNull();
+        });
+      });
+
+      test.each([
+        ["shown from the dialog", false],
+        ["shown before the dialog opened", true],
+      ])("Escape in a toast %s closes the toast alone", async (_when, before) => {
+        const onOpenChange = vi.fn();
+        const onEscapeKeyDown = vi.fn();
+        await render(
+          <ToastPage>
+            <ReportDialog onOpenChange={onOpenChange} onEscapeKeyDown={onEscapeKeyDown} />
+          </ToastPage>,
+        );
+        if (before) await button("Mark all read").click();
+        await button("Open the report").click();
+        const title = page.getByRole("heading", { name: "Weekly report" });
+        await expect.element(title).toHaveFocus();
+        if (!before) await button("Archive").click();
+        await expect.poll(openToast).not.toBeNull();
+        await userEvent.keyboard("{F8}");
+        expect(document.activeElement).toBe(openToast());
+        await userEvent.keyboard("{Escape}");
+        await expect.poll(openToast).toBeNull();
+        expect(onOpenChange.mock.calls).toEqual([[true]]);
+        expect(onEscapeKeyDown).not.toHaveBeenCalled();
+        await expect.element(before ? title : button("Archive")).toHaveFocus();
+        // The next one is the dialog's.
+        await userEvent.keyboard("{Escape}");
+        await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+        expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
       });
     });
 

@@ -12,6 +12,7 @@
 import { Dialog as DialogPrimitive } from "radix-ui";
 import * as React from "react";
 import { DIALOG_SIZE_DEFAULT, type DialogSize, type HeadingLevel } from "../../generated/specs.js";
+import { ToastRegionContext, ToastsInReach } from "../../lib/toast-region.js";
 import { cn } from "../../lib/utils.js";
 import { Button } from "./button.js";
 import { Heading } from "./typography.js";
@@ -340,6 +341,7 @@ function useModalFocus({
   focusTitle,
 }: ModalFocus) {
   const setOpen = React.useContext(ModalOpenContext);
+  const toasts = React.useContext(ToastRegionContext);
   const [element, setElement] = React.useState<HTMLDivElement | null>(null);
   // The element that had focus when the container opened. Read as the container's element is
   // attached, before Radix moves focus into it.
@@ -391,7 +393,11 @@ function useModalFocus({
         if (target.ownerDocument.activeElement === target) return;
       }
     },
-    onEscapeKeyDown,
+    onEscapeKeyDown: (event: KeyboardEvent) => {
+      // An Escape pressed in a toast closes that toast, and nothing else (see toast.tsx).
+      if (event.target instanceof Node && toasts?.contains(event.target)) event.preventDefault();
+      else onEscapeKeyDown?.(event);
+    },
     onFocus: (event: React.FocusEvent<HTMLDivElement>) => {
       onFocus?.(event);
       // Radix puts focus on Cancel as an alert dialog opens, and on the first control after the
@@ -722,6 +728,7 @@ function DialogContent({
         data-scroll={layout.scroll}
         {...props}
       >
+        <ToastsInReach />
         <ModalContext value={{ closeLabel, layout, keyboard: focus.keyboard }}>
           {children}
         </ModalContext>
