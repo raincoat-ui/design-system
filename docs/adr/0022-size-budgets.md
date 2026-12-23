@@ -25,7 +25,7 @@ timing of a single component has been tried here.
   minified and compressed with gzip; and each stylesheet, compressed. This is what a visitor
   downloads.
 - **Android:** the archive of each module. **iOS:** the code and constants of each module, built
-  for release. Both are the most a module can add: R8 and the linker drop what an app does not
+  for release and Apple silicon. Both are the most a module can add: R8 and the linker drop what an app does not
   use.
 - A budget starts about a tenth above the size. A size without a budget fails, so a new component
   or theme gets one in its first pull request, and so does a budget for something that is gone.

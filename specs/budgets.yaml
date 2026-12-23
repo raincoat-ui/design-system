@@ -30,4 +30,8 @@ android:
   ui: 308200
 
 # The code and constants of each module, built for release on macOS, for Apple silicon.
-ios: {}
+ios:
+  Raincoat: 589000
+  RaincoatThemeBase: 50400
+  RaincoatThemeInk: 47300
+  RaincoatTokens: 183500
