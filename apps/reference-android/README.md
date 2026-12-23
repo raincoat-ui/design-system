@@ -25,7 +25,7 @@ Add `-PraincoatTheme=<id>` to build the app with another theme than the base one
 tests once for each theme. Add `-PraincoatRepository=https://raincoat-ui.github.io/design-system/maven` and
 `-PraincoatVersion=<version>` to run it against a published release instead, or run
 `node tools/release/use-published.mjs android <version>` once, which writes both into the app's
-own `gradle.properties`; delete that file to go back. The release workflow runs the app this way
+own `gradle.properties`; restore that file with git to go back. The release workflow runs the app this way
 once it has published a version, and a maintainer can for any version: Actions,
 reference apps, Run workflow.
 

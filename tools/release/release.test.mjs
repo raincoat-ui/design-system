@@ -660,7 +660,13 @@ test("each web app trades exactly the Raincoat packages it takes from this works
 });
 
 test("the Android app is pointed at the Maven repository on GitHub Pages", () => {
-  const properties = androidProperties("0.1.0-next.1");
+  const own = readFileSync(join(repoRoot, "apps/reference-android/gradle.properties"), "utf8");
+  const properties = androidProperties(own, "0.1.0-next.1");
+  assert.ok(properties.startsWith(own), "what the app sets itself stays");
+  assert.equal(
+    androidProperties(androidProperties(own, "0.1.0-next.0"), "0.1.0-next.1"),
+    properties,
+  );
   assert.match(
     properties,
     /^raincoatRepository=https:\/\/raincoat-ui\.github\.io\/design-system\/maven$/m,

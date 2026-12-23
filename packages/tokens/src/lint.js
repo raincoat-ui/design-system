@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import Ajv2020 from "ajv/dist/2020.js";
-import { compose, DENSITIES, loadSource, MODES } from "./load.js";
+import { compose, DENSITIES, loadSource, MODES, RENAMES_FILE } from "./load.js";
 import { aliasesIn, aliasTarget, ResolveError, resolvedType, resolveToken } from "./resolve.js";
 import { BASE_ID, THEME_ID } from "./theme.js";
 import { checkValue } from "./values.js";
@@ -116,6 +116,31 @@ function checkAxes(files, problems, where) {
       }
     }
     sameIds(axisFiles, label, problems);
+    sameDeprecations(axisFiles, label, problems);
+  }
+}
+
+/**
+ * A token is deprecated in every file of an axis or in none, with the same message, since each
+ * platform's code has one declaration of it for every mode and density.
+ */
+function sameDeprecations(axisFiles, label, problems) {
+  const seen = new Map();
+  for (const entry of axisFiles) {
+    for (const token of entry.tokens) {
+      if (!seen.has(token.id)) seen.set(token.id, []);
+      seen.get(token.id).push(token);
+    }
+  }
+  for (const [id, tokens] of seen) {
+    const messages = new Set(tokens.map((token) => JSON.stringify(token.deprecated ?? null)));
+    if (messages.size > 1) {
+      const marked = tokens.filter((token) => token.deprecated).map((token) => token.file);
+      problems.add(
+        marked[0],
+        `${id}: deprecated differently across ${label} (${marked.join(", ")}); deprecate it the same way in every file`,
+      );
+    }
   }
 }
 
@@ -147,6 +172,31 @@ function checkComposition(files, problems) {
           }
           index.set(key, token.id);
         }
+
+        // Deprecation (ADR 0008, ADR 0020). A deprecated token says what to use instead, and
+        // only a deprecated token may still refer to one.
+        if (token.deprecated !== undefined && !token.renamedTo) {
+          if (typeof token.deprecated !== "string" || token.deprecated.trim() === "") {
+            problems.add(
+              token.file,
+              `${at} "$deprecated" must be a message that says what to use instead, not ${JSON.stringify(token.deprecated)}`,
+            );
+          }
+        }
+        if (token.deprecated === undefined) {
+          for (const target of aliasesIn(token.value)) {
+            const targetToken = tokens.get(target);
+            if (targetToken?.deprecated !== undefined) {
+              problems.add(
+                token.file,
+                `${at} refers to {${target}}, which is deprecated (${targetToken.deprecated}). Refer to what replaces it`,
+              );
+            }
+          }
+        }
+
+        // A renamed token's kept alias refers to the new token, whatever its tier.
+        if (token.renamedTo) continue;
 
         // Tier direction.
         const allowed = MAY_REFERENCE[token.tier];
@@ -250,6 +300,77 @@ function checkComposition(files, problems) {
   }
 }
 
+const TOKEN_ID = /^[a-z0-9]+(-[a-z0-9]+)*(\.[a-z0-9]+(-[a-z0-9]+)*)*$/;
+
+/**
+ * Checks tokens/renames.json: each old id maps to a token that exists now, and the old id is
+ * free, so that it can be kept as a deprecated alias of the new one (ADR 0020).
+ */
+function checkRenames(entry, files, problems) {
+  const at = RENAMES_FILE;
+  if (entry.error) {
+    problems.add(at, `not valid JSON: ${entry.error}`);
+    return;
+  }
+  const { data } = entry;
+  const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  if (!isObject(data) || !isObject(data.renames)) {
+    problems.add(at, 'must be an object whose "renames" maps each old token id to its new id');
+    return;
+  }
+  for (const key of Object.keys(data)) {
+    if (!["$schema", "$description", "renames"].includes(key)) {
+      problems.add(at, `unexpected property "${key}"`);
+    }
+  }
+  for (const [from, to] of Object.entries(data.renames)) {
+    if (typeof to !== "string") problems.add(at, `${from}: the new id must be a string`);
+  }
+  const real = new Map(
+    files.filter((file) => !file.renames).flatMap((file) => file.tokens.map((t) => [t.id, t])),
+  );
+  const renames = entry.tokens.map((token) => [token.id, token.renamedTo]);
+  for (const [from, to] of renames) {
+    const where = `${from}:`;
+    if (!TOKEN_ID.test(from)) {
+      problems.add(
+        at,
+        `${where} not a token id: lowercase words joined by hyphens, in dotted groups`,
+      );
+      continue;
+    }
+    if (real.has(from)) {
+      problems.add(
+        at,
+        `${where} is still a token in ${real.get(from).file}. A rename moves the token to its new id`,
+      );
+      continue;
+    }
+    const target = real.get(to);
+    if (!target) {
+      problems.add(
+        at,
+        renames.some(([other]) => other === to)
+          ? `${where} is renamed to ${to}, which was itself renamed. Point it at the token's id now`
+          : `${where} is renamed to ${to}, which is not a token`,
+      );
+      continue;
+    }
+    if (target.deprecated !== undefined) {
+      problems.add(at, `${where} is renamed to ${to}, which is deprecated`);
+    }
+    for (const id of real.keys()) {
+      if (id.startsWith(`${from}.`) || from.startsWith(`${id}.`)) {
+        problems.add(
+          at,
+          `${where} cannot be kept as an alias: ${id} is a token, and one of the two would be a group of the other. Deprecate the token in place instead, or remove it as the deprecation policy allows`,
+        );
+        break;
+      }
+    }
+  }
+}
+
 /**
  * Lints the token source under `<root>/tokens`.
  * @returns {{file: string, message: string}[]} problems, empty when the source is valid.
@@ -262,6 +383,10 @@ export function lint(root, { schemaPath = join(root, "schemas/tokens.schema.json
   // 1. Structure, by JSON Schema.
   const validate = compileSchema(schemaPath);
   for (const entry of files) {
+    if (entry.renames) {
+      checkRenames(entry, files, problems);
+      continue;
+    }
     if (entry.error) {
       problems.add(entry.file, `not valid JSON: ${entry.error}`);
       continue;
@@ -362,6 +487,14 @@ export function lintTheme(theme, { schemaDir, inRepo = true }) {
     for (const token of entry.tokens) {
       const at = `${token.id}:`;
       const home = baseIds.get(token.id);
+      if (home?.renames) {
+        const alias = home.tokens.find((candidate) => candidate.id === token.id);
+        problems.add(
+          entry.file,
+          `${at} was renamed to ${alias.renamedTo}; override that token, and its old name follows`,
+        );
+        continue;
+      }
       if (!targetIds.has(token.id)) {
         problems.add(
           entry.file,

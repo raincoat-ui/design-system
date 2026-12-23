@@ -11,6 +11,15 @@ export const MODE_LABEL = {
 
 export const code = (text) => `\`${text}\``;
 
+/**
+ * A token's name for a table: its id, and, for a deprecated token, what to use instead, so
+ * that people reading the reference see it as an IDE would show them (ADR 0020).
+ */
+export const tokenName = (token) =>
+  token.deprecated
+    ? `${code(token.id)}<br>**Deprecated:** ${String(token.deprecated === true ? "" : token.deprecated).replaceAll("|", "\\|")}`
+    : code(token.id);
+
 const alphaOf = (color) => color.alpha ?? 1;
 
 /** " at 40%" for a translucent color, nothing for an opaque one. */

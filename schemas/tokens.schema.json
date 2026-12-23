@@ -25,12 +25,17 @@
       "then": { "$ref": "#/$defs/token" },
       "else": { "$ref": "#/$defs/group" }
     },
+    "deprecated": {
+      "type": ["boolean", "string"],
+      "description": "Marks a token, or every token in a group, as deprecated (ADR 0008, ADR 0020). The token linter requires a message that says what to use instead. A group's value applies to the tokens beneath it."
+    },
     "group": {
       "type": "object",
       "properties": {
         "$schema": { "type": "string" },
         "$type": { "$ref": "#/$defs/type" },
-        "$description": { "type": "string", "minLength": 1 }
+        "$description": { "type": "string", "minLength": 1 },
+        "$deprecated": { "$ref": "#/$defs/deprecated" }
       },
       "patternProperties": {
         "^[a-z0-9]+(-[a-z0-9]+)*$": { "$ref": "#/$defs/node" }
@@ -48,7 +53,7 @@
           "minLength": 8,
           "description": "Where the token is used. Required on every token."
         },
-        "$deprecated": { "type": ["boolean", "string"] },
+        "$deprecated": { "$ref": "#/$defs/deprecated" },
         "$extensions": {
           "type": "object",
           "properties": {

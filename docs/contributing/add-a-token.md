@@ -62,6 +62,43 @@ A semantic color lives in four files, one per mode: `color.light`, `color.dark`,
 `color.light-hc`, and `color.dark-hc`. Add the token to all four. Density-dependent sizes live in
 `density.comfortable` and `density.compact`; add those to both.
 
+### Deprecate, rename, or remove a token
+
+Nothing a release has offered disappears without warning ([ADR 0008](../adr/0008-lockstep-versioning.md),
+[ADR 0020](../adr/0020-deprecation-tooling.md)).
+
+- **Deprecate** a token by giving it `$deprecated` with a message that says what to use instead,
+  in every file that defines it:
+
+  ```json
+  "inverse": {
+    "$value": "{color.neutral.900}",
+    "$description": "Fill of a dark band on a light screen.",
+    "$deprecated": "Use color.bg.raised instead."
+  }
+  ```
+
+  On a group, `$deprecated` applies to every token in it. Swift, Kotlin, and CSS get a
+  deprecation marker with the message, and tokens that are not deprecated may no longer refer to
+  it.
+
+- **Rename** a token by renaming it in its file and adding the old id to `tokens/renames.json`:
+
+  ```json
+  { "renames": { "radius.none": "radius.square" } }
+  ```
+
+  The old id stays available as a deprecated alias of the new one, on every platform.
+
+- **Remove** a token, or a `tokens/renames.json` entry, only as the policy allows. Before 1.0,
+  write a migration note: a Markdown file under `docs/migrations/` that mentions the token's id in
+  backticks. From 1.0, a token is removed only in a major release, after a minor release has
+  shipped it deprecated, at least two minor releases and 90 days later.
+  `pnpm deprecations:check` says what a removal still needs.
+
+Component properties and values are deprecated in their spec, with `deprecated` on a property
+and `deprecated-values` on its values; see ADR 0020.
+
 ## 4. Check it
 
 ```sh
@@ -69,9 +106,10 @@ pnpm tokens:lint                 # structure, references, tiers, values
 pnpm tokens:contrast             # every declared pair in every color mode
 pnpm tokens:contrast -- --all    # also list the pairs that pass, with their ratios
 pnpm tokens:build                # regenerate every platform's output
+pnpm deprecations:check          # nothing a release offered was removed before its time
 ```
 
-Commit the regenerated files together with your token change. All three checks run in CI and
+Commit the regenerated files together with your token change. All four checks run in CI and
 block the merge; CI also fails if a generated file does not match the token source.
 
 ## 5. Open the pull request

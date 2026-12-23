@@ -23,10 +23,13 @@ export function variantOf(stem) {
   return { axis: "unknown", value: stem };
 }
 
-/** Flattens one token tree. A group's `$type` is inherited by the tokens beneath it. */
+/**
+ * Flattens one token tree. A group's `$type` and `$deprecated` are inherited by the tokens
+ * beneath it.
+ */
 export function flatten(tree, { tier, file }) {
   const tokens = [];
-  const walk = (node, path, inheritedType) => {
+  const walk = (node, path, inheritedType, inheritedDeprecation) => {
     for (const [key, child] of Object.entries(node)) {
       if (key.startsWith("$") || child === null || typeof child !== "object") continue;
       const childPath = [...path, key];
@@ -39,17 +42,71 @@ export function flatten(tree, { tier, file }) {
           type: child.$type ?? inheritedType,
           description: child.$description,
           extension: child.$extensions?.raincoat ?? {},
-          deprecated: child.$deprecated,
+          deprecated: child.$deprecated ?? inheritedDeprecation,
           tier,
           file,
         });
       } else {
-        walk(child, childPath, child.$type ?? inheritedType);
+        walk(
+          child,
+          childPath,
+          child.$type ?? inheritedType,
+          child.$deprecated ?? inheritedDeprecation,
+        );
       }
     }
   };
-  walk(tree, [], tree.$type);
+  walk(tree, [], tree.$type, tree.$deprecated);
   return tokens;
+}
+
+export const RENAMES_FILE = "tokens/renames.json";
+
+/**
+ * Reads `<root>/tokens/renames.json`: each token that was renamed, by its old id, with the id
+ * it has now. A missing file means that nothing has been renamed.
+ * @returns {{renames: Map<string, string>, error: string|null, present: boolean}}
+ */
+export function loadRenames(root) {
+  let text;
+  try {
+    text = readFileSync(join(root, RENAMES_FILE), "utf8");
+  } catch {
+    return { renames: new Map(), error: null, present: false };
+  }
+  try {
+    const data = JSON.parse(text);
+    const renames = new Map(
+      Object.entries(data.renames ?? {}).filter(([, to]) => typeof to === "string"),
+    );
+    return { renames, error: null, present: true, data };
+  } catch (error) {
+    return { renames: new Map(), error: error.message, present: true };
+  }
+}
+
+/**
+ * The kept alias of each renamed token (ADR 0008): a token with the old id that refers to the
+ * token with the new one and is deprecated. It takes the tier of the token it refers to, and
+ * belongs to no color mode or density, so it follows the new token in each of them.
+ */
+export function renameAliases(renames, tiers = new Map()) {
+  return [...renames].map(([from, to]) => {
+    const path = from.split(".");
+    return {
+      path,
+      id: from,
+      name: path.join("-"),
+      value: `{${to}}`,
+      type: undefined,
+      description: `Renamed to ${to}. Kept as an alias until it is removed.`,
+      extension: {},
+      deprecated: `Renamed to ${to}.`,
+      renamedTo: to,
+      tier: tiers.get(to) ?? "semantic",
+      file: RENAMES_FILE,
+    };
+  });
 }
 
 /**
@@ -86,6 +143,20 @@ export function loadSource(root) {
       }
       files.push(entry);
     }
+  }
+  const { renames, error, present, data } = loadRenames(root);
+  if (present) {
+    const tiers = new Map(files.flatMap((entry) => entry.tokens.map((t) => [t.id, t.tier])));
+    files.push({
+      file: RENAMES_FILE,
+      tier: null,
+      variant: null,
+      renames: true,
+      tree: null,
+      tokens: renameAliases(renames, tiers),
+      data,
+      error,
+    });
   }
   return files;
 }

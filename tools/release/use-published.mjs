@@ -11,11 +11,10 @@
 // tools/reference/web-theme.mjs then loads.
 //
 // It changes the checkout the way an app's own change would: the web apps' package.json files
-// and the lockfile, a gradle.properties for the Android app, the iOS app's Xcode project. CI runs
-// it on a fresh checkout. To go back, restore those files with git, then run `pnpm install`; for Android,
-// delete apps/reference-android/gradle.properties.
+// and the lockfile, the Android app's gradle.properties, the iOS app's Xcode project. CI runs it on a
+// fresh checkout. To go back, restore those files with git, then run `pnpm install`.
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { readJson, releaseVersion, repoRoot } from "./lib.mjs";
@@ -87,20 +86,22 @@ function useNpmIn(app, version) {
 const ANDROID_PROPERTIES = "apps/reference-android/gradle.properties";
 const ANDROID_HEADER = "# Written by tools/release/use-published.mjs.";
 
-/** The Android app's gradle.properties, which its settings and build files read. */
-export const androidProperties = (version) =>
-  `${ANDROID_HEADER} The app installs Raincoat from the Maven
-# repository on GitHub Pages instead of the one this checkout stages. Delete this file to go back.
+/**
+ * The Android app's gradle.properties, which its settings and build files read, with the release
+ * to install added at the end. What this script added before is replaced.
+ */
+export const androidProperties = (properties, version) =>
+  `${properties.split(ANDROID_HEADER)[0].trimEnd()}
+
+${ANDROID_HEADER} The app installs Raincoat from the Maven
+# repository on GitHub Pages instead of the one this checkout stages.
 raincoatRepository=${MAVEN_REPOSITORY}
 raincoatVersion=${version}
 `;
 
 function useMaven(version) {
   const file = join(repoRoot, ANDROID_PROPERTIES);
-  if (existsSync(file) && !readFileSync(file, "utf8").startsWith(ANDROID_HEADER)) {
-    throw new Error(`${ANDROID_PROPERTIES} exists and was not written by this script`);
-  }
-  writeFileSync(file, androidProperties(version));
+  writeFileSync(file, androidProperties(readFileSync(file, "utf8"), version));
 }
 
 // iOS
