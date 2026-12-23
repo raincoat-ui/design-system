@@ -23,6 +23,7 @@ import {
   Text,
   type TextVariant,
 } from "../../src/index.js";
+import { rendered } from "./rendered.js";
 
 const MODES = ["light", "dark", "light-hc", "dark-hc"] as const;
 const DENSITIES = ["comfortable", "compact"] as const;
@@ -561,11 +562,10 @@ export function describeTypography(environment: string) {
         const logged = vi
           .spyOn(console, "error")
           .mockImplementation((...args) => errors.push(args));
-        const root = hydrateRoot(container, ui, {
-          onRecoverableError: (error) => errors.push(error),
-        });
+        const root = await rendered(() =>
+          hydrateRoot(container, ui, { onRecoverableError: (error) => errors.push(error) }),
+        );
         try {
-          await nextFrame();
           expect(errors).toEqual([]);
           // The same elements: React took over the server's HTML instead of replacing it.
           expect(container.querySelector("h1")).toBe(heading);
