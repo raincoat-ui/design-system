@@ -34,14 +34,13 @@ with git to go back.
 CI runs the same tests on every pull request, once for each theme, in the
 `reference app (ios, <theme>)` jobs, on Intel Macs. It starts the simulator and waits for it
 first, because a simulator that is still starting can refuse to launch the app, and then until iOS
-has mostly finished setting itself up. Each test may take five minutes, and a test that fails is run
+has mostly finished setting itself up. Each test may take ten minutes, and a test that fails is run
 once more, so a second failure is a real one. The scheme has Xcode keep screenshots of a test, not a
 video: recording one takes processor time that these machines do not have to spare.
 
-The test run's first launch of the app is slow, once: on CI it has taken more than two minutes,
-and every later launch a few seconds. So that no test's time limit counts it, every test class
-is a subclass of `ReferenceAppTestCase`, which launches the app once before the class's first
-test.
+A test class has no set-up of its own that launches the app. When such a set-up fails, XCTest runs
+none of the class's tests, and `xcodebuild` has still reported success. So CI also checks that every
+test ran (`tools/reference/ios-tests-ran.mjs`).
 
 ### Against a published release
 
@@ -60,7 +59,7 @@ version, and a maintainer can for any version: Actions, reference apps, Run work
 ## Adding a component
 
 Add a screen for it in `ReferenceApp/`, with one example for each state in its spec, and a test
-class in `ReferenceAppUITests/` that subclasses `ReferenceAppTestCase`. Both folders are
+class in `ReferenceAppUITests/` that subclasses `XCTestCase`. Both folders are
 synchronized with the project, so new files need no change to the project file.
 
 The app shows one screen: the Button's, unless the launch argument `-screen <name>` names another

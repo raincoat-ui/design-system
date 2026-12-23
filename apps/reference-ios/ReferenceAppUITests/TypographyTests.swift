@@ -3,7 +3,7 @@ import XCTest
 /// Text and headings on a simulator, checked against specs/components/typography/spec.yaml: what
 /// assistive technology is told, growth at the largest text size with nothing clipped, and the
 /// system's accessibility audit.
-final class TypographyTests: ReferenceAppTestCase {
+final class TypographyTests: XCTestCase {
     private let paragraph =
         "Your files are kept on this device and in the cloud. Changes made on one device reach the others the next time they connect, usually within a minute."
     private let longHeading = "Notifications for comments, mentions, and changes to shared documents"

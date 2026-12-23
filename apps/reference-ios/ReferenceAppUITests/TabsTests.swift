@@ -6,7 +6,7 @@ import XCTest
 /// This file reads no theme: the iOS theme switch (tools/reference/ios-theme.mjs) links only the
 /// theme under test. The one token it needs, the minimum touch target, is locked: no theme can
 /// change it.
-final class TabsTests: ReferenceAppTestCase {
+final class TabsTests: XCTestCase {
     /// `size.target.minimum`, in points.
     private let targetMinimum: CGFloat = 44
     private let translated = ["Tổng quan", "Thông số kỹ thuật", "Đánh giá", "Câu hỏi thường gặp", "Vận chuyển", "Đổi trả"]

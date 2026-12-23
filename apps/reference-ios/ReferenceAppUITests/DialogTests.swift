@@ -4,7 +4,7 @@ import XCTest
 /// specs/components/dialog/spec.yaml and the Accessibility table of
 /// rfcs/0006-dialog-and-sheet.md: what assistive technology is given, where focus starts, each
 /// way out, the largest text size, and the system's accessibility audit with each one open.
-final class DialogTests: ReferenceAppTestCase {
+final class DialogTests: XCTestCase {
     @MainActor
     private func launch(textSize: String? = nil) -> XCUIApplication {
         continueAfterFailure = false

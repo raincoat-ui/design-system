@@ -7,7 +7,7 @@ import XCTest
 ///
 /// It reads no token: it compares what the app shows with itself and with the platform's minimum
 /// touch target, so it runs unchanged in every theme.
-final class InputTests: ReferenceAppTestCase {
+final class InputTests: XCTestCase {
     /// The smallest touch target the platform asks for, in points.
     private let minimumTarget: CGFloat = 44
 

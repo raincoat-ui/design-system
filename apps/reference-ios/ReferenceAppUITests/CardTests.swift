@@ -3,7 +3,7 @@ import XCTest
 /// The Card on a simulator, checked against specs/components/card/spec.yaml: what assistive
 /// technology is told, touches, growth at a large text size, and the system's accessibility
 /// audit.
-final class CardTests: ReferenceAppTestCase {
+final class CardTests: XCTestCase {
     private let longTitle = "Your order of three linen shirts and a wool scarf is on its way"
 
     @MainActor
