@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Builds the speech engine with the tools of the Android SDK alone: build.sh <where to put the APK>
 set -euo pipefail
-cd "$(dirname "$0")"
 out=$(realpath -m "$1")
+cd "$(dirname "$0")"
 tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -n 1)
 platform=$(find "$ANDROID_HOME/platforms" -mindepth 1 -maxdepth 1 -name 'android-[0-9]*' | sort -V | tail -n 1)/android.jar
 java=${JAVA_HOME_21_X64:-$JAVA_HOME}/bin
