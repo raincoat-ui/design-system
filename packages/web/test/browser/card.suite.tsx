@@ -29,6 +29,7 @@ import {
   Heading,
   Text,
 } from "../../src/index.js";
+import { rendered } from "./rendered.js";
 
 const MODES = ["light", "dark", "light-hc", "dark-hc"] as const;
 const DENSITIES = ["comfortable", "compact"] as const;
@@ -877,8 +878,7 @@ export function describeCard(environment: string) {
         await page.elementLocator(card).click({ position: pointsIn(card)[0] });
         await expect.poll(() => location.hash).toBe("#order-from-the-server");
 
-        const errors = hydrate();
-        await nextFrame();
+        const errors = await rendered(hydrate);
         expect(errors).toEqual([]);
         // The same elements: React took over the server's HTML instead of replacing it.
         expect(screen.getByRole("link", { name: "Order 1042" }).element()).toBe(link.element());

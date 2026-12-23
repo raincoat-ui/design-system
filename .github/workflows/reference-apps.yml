@@ -75,8 +75,11 @@ jobs:
   ios:
     name: reference app (ios, ${{ matrix.theme }})
     needs: themes
-    runs-on: macos-26
-    timeout-minutes: 30
+    # The Intel machine of the same image. GitHub is often short of Apple silicon ones, and cancels
+    # a job that waits a quarter of an hour for one. These tests compare no pixels, so the processor
+    # does not matter.
+    runs-on: macos-26-intel
+    timeout-minutes: 90
     permissions:
       contents: read
     strategy:
@@ -108,9 +111,7 @@ jobs:
         env:
           RAINCOAT_VERSION: ${{ inputs.version }}
         run: node tools/release/use-published.mjs ios "$RAINCOAT_VERSION"
-      # A simulator that is still starting can refuse to launch the app, and has then hung the
-      # tests until the job timed out. So it is started first, and waited for.
-      - name: Start an iPhone simulator on the newest iOS
+      - name: Find an iPhone simulator on the newest iOS
         id: simulator
         run: |
           udid=$(xcrun simctl list devices available --json | jq -r '
@@ -120,29 +121,70 @@ jobs:
                   device: (.value[] | select(.name == "iPhone 17")) } ]
             | sort_by(.version) | last | .device.udid')
           test -n "$udid" && test "$udid" != "null"
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      # Built before the simulator starts, so that the two do not compete for the machine.
+      - name: Build the app and its tests
+        env:
+          SIMULATOR: ${{ steps.simulator.outputs.udid }}
+        run: |
+          xcodebuild build-for-testing \
+            -project apps/reference-ios/ReferenceApp.xcodeproj \
+            -scheme ReferenceApp \
+            -destination "platform=iOS Simulator,id=$SIMULATOR" \
+            -derivedDataPath build/reference-ios
+      # A simulator that is still starting can refuse to launch the app, and has then hung the
+      # tests until the job timed out. So it is started first, and waited for. Even then iOS goes on
+      # setting itself up for some ten minutes: widgets, wallpapers, search. The tests wait, ten
+      # minutes at most, until most of that is done, which the load of the last minute shows: it
+      # takes no longer in all, because every test then runs faster.
+      - name: Start the simulator
+        env:
+          SIMULATOR: ${{ steps.simulator.outputs.udid }}
+        run: |
+          # What the machine is busy with. On a machine this busy, top itself has hung, so it gets
+          # thirty seconds, and the log goes on without it.
+          (while sleep 15; do
+            date -u
+            sysctl -n vm.swapusage
+            perl -e 'alarm 30; exec @ARGV' top -l 2 -s 2 -n 8 -o cpu -stats pid,command,cpu,mem > build/top.log || true
+            tail -n 20 build/top.log
+            ps -Aceo rss,comm -m | head -n 6 || true
+          done) > build/machine.log 2>&1 &
+          xcrun simctl boot "$SIMULATOR"
+          xcrun simctl bootstatus "$SIMULATOR" -b
+          for _ in $(seq 40); do
+            load=$(sysctl -n vm.loadavg | awk '{ print int($2) }')
+            echo "$(date -u +%T) load $load"
+            if [ "$load" -lt 100 ]; then break; fi
+            sleep 15
+          done
       # Each test has a time limit, and a test that fails is run once more: a second failure is
-      # a real one. The test run's first launch of the app is slow, once: here it has taken more
-      # than two minutes, and failed the first test although its own steps passed. So each test
-      # class launches the app once before its first test, outside every test's limit
-      # (ReferenceAppTestCase.swift in apps/reference-ios).
+      # a real one. The limit is there for a test that hangs, so it is well above the four minutes
+      # that the slowest one has taken here. When a test goes over its limit, Xcode collects
+      # diagnostics. With a limit of two minutes, that kept the app from launching for minutes, and
+      # failed the next test twice.
       - name: Run the UI tests on the simulator
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
         run: |
-          xcodebuild test \
+          set -o pipefail
+          xcodebuild test-without-building \
             -project apps/reference-ios/ReferenceApp.xcodeproj \
             -scheme ReferenceApp \
             -destination "platform=iOS Simulator,id=$SIMULATOR" \
             -derivedDataPath build/reference-ios \
             -resultBundlePath build/reference-ios/results.xcresult \
             -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 120 \
-            -maximum-test-execution-time-allowance 240 \
+            -default-test-execution-time-allowance 600 \
+            -maximum-test-execution-time-allowance 600 \
             -retry-tests-on-failure \
-            -test-iterations 2
+            -test-iterations 2 | tee build/ui-tests.log
+      # xcodebuild has reported success without having run every test.
+      - name: Check that every test ran
+        run: node tools/reference/ios-tests-ran.mjs build/ui-tests.log
+      - name: Show how busy the machine was when a test fails
+        if: failure()
+        run: cat build/machine.log
       - name: Keep the test results when a test fails
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -176,6 +218,9 @@ jobs:
         run: sha256sum --check gradle/wrapper/gradle-wrapper.jar.sha256
       - name: Keep Gradle from deleting downloads it still needs
         run: install -D --target-directory="$HOME/.gradle/init.d" tools/gradle/keep-downloads.init.gradle.kts
+      # A run that installs the published modules does not build ours, so its downloads lack the
+      # plugins that takes. It has a key of its own: under a shared one, its cache could be the exact
+      # match that has the steps below build our modules offline.
       - name: Cache Gradle downloads
         id: gradle-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -183,8 +228,10 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-emulator-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
-          restore-keys: gradle-emulator-${{ runner.os }}-
+          key: gradle-emulator-${{ runner.os }}-${{ inputs.tree && 'checkout' || 'published' }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/verification-metadata.xml', '**/*.gradle.kts') }}
+          restore-keys: |
+            gradle-emulator-${{ runner.os }}-${{ inputs.tree && 'checkout' || 'published' }}-
+            gradle-emulator-${{ runner.os }}-
       # The emulator needs hardware acceleration, which the runner allows once KVM is opened up.
       - name: Let the emulator use KVM
         run: |

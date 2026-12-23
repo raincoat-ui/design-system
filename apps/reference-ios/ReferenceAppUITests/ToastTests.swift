@@ -8,7 +8,7 @@ import XCTest
 /// The timer is tested in depth, on a clock of the tests' own, by the package's unit tests
 /// (ToastQueueTests). A UI test cannot hear what VoiceOver says: the unit tests check that the
 /// host posts each message as an announcement with low priority.
-final class ToastTests: ReferenceAppTestCase {
+final class ToastTests: XCTestCase {
     /// The platform's minimum touch target, which the theme's matches.
     private let target: CGFloat = 44
 

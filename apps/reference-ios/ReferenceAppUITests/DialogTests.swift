@@ -4,7 +4,7 @@ import XCTest
 /// specs/components/dialog/spec.yaml and the Accessibility table of
 /// rfcs/0006-dialog-and-sheet.md: what assistive technology is given, where focus starts, each
 /// way out, the largest text size, and the system's accessibility audit with each one open.
-final class DialogTests: ReferenceAppTestCase {
+final class DialogTests: XCTestCase {
     @MainActor
     private func launch(textSize: String? = nil) -> XCUIApplication {
         continueAfterFailure = false
@@ -309,6 +309,15 @@ final class DialogTests: ReferenceAppTestCase {
                 if issue.auditType == .dynamicType { return true }
                 // The keyboard, and the typing predictions over it, are the system's.
                 if let element = issue.element, self.isTheKeyboards(element, app) { return true }
+                // So is a prediction that iOS has no word for yet: a label with no description,
+                // which the audit may report without saying which element it is. Its class is the
+                // system's own, and no text of Raincoat's is one.
+                if issue.auditType == .sufficientElementDescription,
+                    issue.detailedDescription.contains("UIMorphingLabel"),
+                    app.keyboards.firstMatch.exists
+                {
+                    return true
+                }
                 // The audit reports every text in a sheet shorter than the screen as one that
                 // may be clipped at larger text sizes, whatever holds it: the system's own text
                 // and buttons too, in a sheet at a height, medium, or large detent alike, but not
@@ -340,16 +349,28 @@ final class DialogTests: ReferenceAppTestCase {
     /// within the frame of the keys or of the predictions, or one of the elements of the window
     /// that holds the keyboard, which holds the predictions too, at any text size. The app's own
     /// elements are in a window of their own.
+    ///
+    /// All of it is read from one snapshot of that window. The predictions change while the audit
+    /// runs, and to ask for one that is gone by then fails the test.
     @MainActor
     private func isTheKeyboards(_ element: XCUIElement, _ app: XCUIApplication) -> Bool {
-        let frame = element.frame
-        let keyboard = [app.keyboards.firstMatch, app.otherElements["SystemInputAssistantView"]]
-        if keyboard.contains(where: { $0.exists && $0.frame.contains(frame) }) { return true }
         let window = app.windows.containing(.keyboard, identifier: nil).firstMatch
-        guard window.exists else { return false }
-        let same = NSPredicate(format: "label == %@", element.label)
-        return window.descendants(matching: element.elementType).matching(same).allElementsBoundByIndex
-            .contains { $0.frame == frame }
+        guard window.exists, let reported = try? element.snapshot(), let keyboard = try? window.snapshot()
+        else { return false }
+        return Self.isKeyboard(keyboard, holding: reported)
+    }
+
+    @MainActor
+    private static func isKeyboard(
+        _ part: any XCUIElementSnapshot, holding element: any XCUIElementSnapshot
+    ) -> Bool {
+        let isKeysOrPredictions =
+            part.elementType == .keyboard || part.identifier == "SystemInputAssistantView"
+        if isKeysOrPredictions, part.frame.contains(element.frame) { return true }
+        if part.elementType == element.elementType, part.label == element.label, part.frame == element.frame {
+            return true
+        }
+        return part.children.contains { isKeyboard($0, holding: element) }
     }
 
     /// How far the top of a dialog's sheet can be above its title: the dialog's padding, with

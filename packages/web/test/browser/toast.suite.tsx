@@ -19,6 +19,7 @@ import {
   type ToastProviderProps,
   useToast,
 } from "../../src/index.js";
+import { rendered } from "./rendered.js";
 
 const MODES = ["light", "dark", "light-hc", "dark-hc"] as const;
 const DENSITIES = ["comfortable", "compact"] as const;
@@ -82,7 +83,7 @@ function lines(element: Element) {
   return found;
 }
 
-/** Lets React render and run effects. Animation frames are not faked by the fake clock. */
+/** Waits a few animation frames, which the fake clock does not fake. */
 async function frames(count = 3) {
   for (let index = 0; index < count; index += 1) {
     await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -336,14 +337,11 @@ export function describeToast(environment: string) {
       test("without an action, a toast closes after 6 seconds", async () => {
         await render(<Stage />);
         fakeClock();
-        show(ARCHIVED);
-        await frames();
+        await rendered(() => show(ARCHIVED));
         expect(openToast()).not.toBeNull();
-        vi.advanceTimersByTime(DURATION - 1);
-        await frames();
+        await rendered(() => vi.advanceTimersByTime(DURATION - 1));
         expect(openToast()).not.toBeNull();
-        vi.advanceTimersByTime(1);
-        await frames();
+        await rendered(() => vi.advanceTimersByTime(1));
         expect(openToast()).toBeNull();
         vi.useRealTimers();
         await gone();
@@ -352,113 +350,93 @@ export function describeToast(environment: string) {
       test("with an action, a toast stays until it is used or closed", async () => {
         await render(<Stage />);
         fakeClock();
-        show(WITH_UNDO());
-        await frames();
-        vi.advanceTimersByTime(10 * 60 * 1000);
-        await frames();
+        await rendered(() => show(WITH_UNDO()));
+        await rendered(() => vi.advanceTimersByTime(10 * 60 * 1000));
         expect(openToast()).not.toBeNull();
       });
 
       test("the timer pauses while a pointer is over the toast, and goes on from where it stopped", async () => {
         await render(<Stage />);
         fakeClock();
-        show(ARCHIVED);
-        await frames();
+        await rendered(() => show(ARCHIVED));
         const toast = openToast() as HTMLElement;
         vi.advanceTimersByTime(4000);
 
         // What the browser sends when a pointer moves onto the toast, and off it.
-        toast.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
-        await frames();
-        vi.advanceTimersByTime(60 * 1000);
-        await frames();
+        await rendered(() =>
+          toast.dispatchEvent(new PointerEvent("pointerover", { bubbles: true })),
+        );
+        await rendered(() => vi.advanceTimersByTime(60 * 1000));
         expect(openToast()).not.toBeNull();
 
-        toast.dispatchEvent(
-          new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }),
+        await rendered(() =>
+          toast.dispatchEvent(
+            new PointerEvent("pointerout", { bubbles: true, relatedTarget: document.body }),
+          ),
         );
-        await frames();
-        vi.advanceTimersByTime(DURATION - 4000 - 1);
-        await frames();
+        await rendered(() => vi.advanceTimersByTime(DURATION - 4000 - 1));
         expect(openToast()).not.toBeNull();
-        vi.advanceTimersByTime(1);
-        await frames();
+        await rendered(() => vi.advanceTimersByTime(1));
         expect(openToast()).toBeNull();
       });
 
       test("the timer pauses while focus is in the toast", async () => {
         await render(<Stage />);
         fakeClock();
-        show(ARCHIVED);
-        await frames();
+        await rendered(() => show(ARCHIVED));
         const toast = openToast() as HTMLElement;
-        toast.focus();
-        await frames();
-        vi.advanceTimersByTime(60 * 1000);
-        await frames();
+        await rendered(() => toast.focus());
+        await rendered(() => vi.advanceTimersByTime(60 * 1000));
         expect(openToast()).not.toBeNull();
 
-        toast.blur();
-        await frames();
-        vi.advanceTimersByTime(DURATION);
-        await frames();
+        await rendered(() => toast.blur());
+        await rendered(() => vi.advanceTimersByTime(DURATION));
         expect(openToast()).toBeNull();
       });
 
       test("the timer pauses while the app is in the background", async () => {
         await render(<Stage />);
         fakeClock();
-        show(ARCHIVED);
-        await frames();
+        await rendered(() => show(ARCHIVED));
         vi.advanceTimersByTime(1000);
-        setPageHidden(true);
-        await frames();
-        vi.advanceTimersByTime(60 * 1000);
-        await frames();
+        await rendered(() => setPageHidden(true));
+        await rendered(() => vi.advanceTimersByTime(60 * 1000));
         expect(openToast()).not.toBeNull();
 
-        setPageHidden(false);
-        await frames();
-        vi.advanceTimersByTime(DURATION - 1000 - 1);
-        await frames();
+        await rendered(() => setPageHidden(false));
+        await rendered(() => vi.advanceTimersByTime(DURATION - 1000 - 1));
         expect(openToast()).not.toBeNull();
-        vi.advanceTimersByTime(1);
-        await frames();
+        await rendered(() => vi.advanceTimersByTime(1));
         expect(openToast()).toBeNull();
       });
 
       test("a toast shown while the app is in the background waits for the app to come back", async () => {
         await render(<Stage />);
         fakeClock();
-        setPageHidden(true);
-        await frames();
-        show(ARCHIVED);
-        await frames();
-        vi.advanceTimersByTime(60 * 1000);
-        await frames();
+        await rendered(() => setPageHidden(true));
+        await rendered(() => show(ARCHIVED));
+        await rendered(() => vi.advanceTimersByTime(60 * 1000));
         expect(openToast()).not.toBeNull();
-        setPageHidden(false);
-        await frames();
-        vi.advanceTimersByTime(DURATION);
-        await frames();
+        await rendered(() => setPageHidden(false));
+        await rendered(() => vi.advanceTimersByTime(DURATION));
         expect(openToast()).toBeNull();
       });
 
       test("the next toast in the queue gets a timer of its own", async () => {
-        await render(<Stage />);
+        const screen = await render(<Stage />);
         fakeClock();
-        show({ message: "First" });
-        show({ message: "Second" });
-        await frames();
-        vi.advanceTimersByTime(DURATION);
+        await rendered(() => {
+          show({ message: "First" });
+          show({ message: "Second" });
+        });
+        await rendered(() => vi.advanceTimersByTime(DURATION));
         // The first leaves, then the second enters. The animations run on the real clock.
         await framesUntil(() => openToast()?.textContent === "Second");
-        await frames();
-        vi.advanceTimersByTime(DURATION - 1);
-        await frames();
+        // Its timer runs once React has run its effects, which it does before it renders again.
+        await screen.rerender(<Stage />);
+        await rendered(() => vi.advanceTimersByTime(DURATION - 1));
         expect(openToast()?.textContent).toBe("Second");
-        vi.advanceTimersByTime(1);
-        await frames();
+        await rendered(() => vi.advanceTimersByTime(1));
         expect(openToast()).toBeNull();
       });
     });
@@ -714,8 +692,7 @@ export function describeToast(environment: string) {
           await render(<Stage bottomInset={64} />);
           await showAndWait(ARCHIVED);
           shown.height = innerHeight - 300;
-          shown.dispatchEvent(new Event("resize"));
-          await frames();
+          await rendered(() => shown.dispatchEvent(new Event("resize")));
           const box = rect(openToast() as HTMLElement);
           // The keyboard covers the bar, so only the keyboard counts.
           expect(box.bottom).toBeCloseTo(innerHeight - 300 - number("toast.margin"), 0);
@@ -864,15 +841,16 @@ export function describeToast(environment: string) {
         const logged = vi
           .spyOn(console, "error")
           .mockImplementation((...args) => errors.push(args));
-        const root = hydrateRoot(container, ui, {
-          onRecoverableError: (error) => errors.push(error),
+        await rendered(() => {
+          const root = hydrateRoot(container, ui, {
+            onRecoverableError: (error) => errors.push(error),
+          });
+          cleanups.push(() => {
+            root.unmount();
+            container.remove();
+            logged.mockRestore();
+          });
         });
-        cleanups.push(() => {
-          root.unmount();
-          container.remove();
-          logged.mockRestore();
-        });
-        await frames();
         show(ARCHIVED);
         await expect.element(screen.getByRole("status")).toHaveTextContent("Message archived");
         expect(errors).toEqual([]);
