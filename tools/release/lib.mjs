@@ -78,7 +78,7 @@ export const VERSION_MENTIONS = [
   { file: "gradle.properties", pattern: /^(version=)(.+)$/gm },
   {
     file: "packages/android/README.md",
-    pattern: /(the prerelease `|io\.github\.raincoat-ui:ui:)([^`"\s]+)/g,
+    pattern: /(The current version is `|io\.github\.raincoat-ui:ui:)([^`"\s]+)/g,
   },
   { file: "packages/tokens/README.md", pattern: /(@raincoat-ui\/tokens@)([^`"\s]+)/g },
 ];
