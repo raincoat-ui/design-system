@@ -336,7 +336,8 @@ M4 is in progress. Its exit criteria so far:
   change to the notes on GitHub were not part of it.
 - **Reproducible-build checks pass.** The release rehearsal, a required job, builds every published
   file twice, from two clones, and compares them byte for byte
-  ([ADR 0021](adr/0021-reproducible-builds.md)).
+  ([ADR 0021](adr/0021-reproducible-builds.md)). 0.1.0-next.7 was then rebuilt from its tag on another
+  machine, and matched what npm, the Maven repository, and the Swift mirror serve.
 - **No high-severity findings are open** in what is scanned: the npm packages, and since M4 also what
   the Gradle builds download. The manual accessibility audit, below, may still add some.
 
@@ -361,6 +362,14 @@ Also done:
   from npm, the Maven repository, and the Swift mirror, and the reference apps passed their tests
   on it: web, Android, and iOS, in both themes. GitHub had no machine for the iOS jobs at first, so
   they ran on later attempts.
+- [0.1.0-next.7](https://github.com/raincoat-ui/design-system/releases/tag/v0.1.0-next.7), the first
+  release with the deprecation tooling, was published the same day.
+  [Its release run](https://github.com/raincoat-ui/design-system/actions/runs/51397885218) installed
+  and tested it in the same way.
+- **The iOS reference app is tested on Intel Macs**
+  ([pull request 92](https://github.com/raincoat-ui/design-system/pull/92)), because GitHub is often
+  short of Apple silicon ones. CI also checks that every one of its tests ran: once, `xcodebuild`
+  had reported success without 14 of them.
 
 Not done:
 

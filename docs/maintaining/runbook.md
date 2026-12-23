@@ -202,11 +202,13 @@ sha256sum build/release/npm/*.tgz
 ```
 
 Compare with the files on npm (`npm view @raincoat-ui/react@<version> dist.integrity` is their
-SHA-512) and in the Maven repository. It needs Java 21 and the Android SDK. On Linux the
-Swift archive attached to the GitHub release matches too, from the first version after
-0.1.0-next.6. The archives up to that one hold the same files, but also the time they were packed.
+SHA-512) and in the Maven repository, where only each module's `maven-metadata.xml` differs: it lists
+every published version. It needs Java 21 and the Android SDK. On Linux the Swift archive attached to
+the GitHub release matches too, from 0.1.0-next.7 on. The archives before that one hold the same
+files, but also the time they were packed.
 
-Last done on 2026-12-23, for 0.1.0-next.6: the npm and Maven files matched.
+Last done on 2026-12-23, for 0.1.0-next.7: the npm and Maven files, the Swift archive, the Swift
+mirror, and the bill of materials all matched.
 
 ### Rolling back
 
