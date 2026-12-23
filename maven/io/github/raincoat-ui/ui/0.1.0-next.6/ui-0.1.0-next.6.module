@@ -1,0 +1,154 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.raincoat-ui",
+    "module": "ui",
+    "version": "0.1.0-next.6",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.raincoat-ui",
+          "module": "tokens",
+          "version": {
+            "requires": "0.1.0-next.6"
+          }
+        },
+        {
+          "group": "io.github.raincoat-ui",
+          "module": "theme-base",
+          "version": {
+            "requires": "0.1.0-next.6"
+          }
+        },
+        {
+          "group": "androidx.compose.runtime",
+          "module": "runtime"
+        },
+        {
+          "group": "androidx.compose.ui",
+          "module": "ui"
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "ui-0.1.0-next.6.aar",
+          "url": "ui-0.1.0-next.6.aar",
+          "size": 297956,
+          "sha512": "035adb88a36bec0dfaa97a8e176b4841b467d3cf62755e45e8649abcd7a5309de7f8a75a5c66bdcb66b4df457c0aac6bb4738c6de4f5c29d274ee1f0073b4f7b",
+          "sha256": "aaf47e613f2e0bc32acfe384af1d3c8b809f58ab3693a222a1e8535d9cec700e",
+          "sha1": "d47a2776b298fd7b0f4fd49130dc688601fec618",
+          "md5": "324efc8ff8356ffa6ec9ff0563ff043d"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.compose",
+          "module": "compose-bom",
+          "version": {
+            "requires": "2026.09.00"
+          },
+          "attributes": {
+            "org.gradle.category": "platform"
+          }
+        },
+        {
+          "group": "androidx.compose.foundation",
+          "module": "foundation"
+        },
+        {
+          "group": "io.github.raincoat-ui",
+          "module": "tokens",
+          "version": {
+            "requires": "0.1.0-next.6"
+          }
+        },
+        {
+          "group": "io.github.raincoat-ui",
+          "module": "theme-base",
+          "version": {
+            "requires": "0.1.0-next.6"
+          }
+        },
+        {
+          "group": "androidx.compose.runtime",
+          "module": "runtime"
+        },
+        {
+          "group": "androidx.compose.ui",
+          "module": "ui"
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "ui-0.1.0-next.6.aar",
+          "url": "ui-0.1.0-next.6.aar",
+          "size": 297956,
+          "sha512": "035adb88a36bec0dfaa97a8e176b4841b467d3cf62755e45e8649abcd7a5309de7f8a75a5c66bdcb66b4df457c0aac6bb4738c6de4f5c29d274ee1f0073b4f7b",
+          "sha256": "aaf47e613f2e0bc32acfe384af1d3c8b809f58ab3693a222a1e8535d9cec700e",
+          "sha1": "d47a2776b298fd7b0f4fd49130dc688601fec618",
+          "md5": "324efc8ff8356ffa6ec9ff0563ff043d"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "ui-0.1.0-next.6-sources.jar",
+          "url": "ui-0.1.0-next.6-sources.jar",
+          "size": 49668,
+          "sha512": "0d410935d5bdcf3eb62177c9541ddaee85472a813485641870951279def0932e8925931461937e30744b9693a24d08d24528c9c10e89e8512d1cffecd47d057f",
+          "sha256": "a0f934ff506c525b1c483588019fc56e66e3d933f5b15e6439615773c20ab0da",
+          "sha1": "e774fb4013a9ec837e0158dde25082d7482a6e80",
+          "md5": "7bc4e1c66a67050251833170e87c46c7"
+        }
+      ]
+    }
+  ]
+}
