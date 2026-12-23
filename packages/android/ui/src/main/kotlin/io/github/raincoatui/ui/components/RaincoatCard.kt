@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,12 +27,17 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import io.github.raincoatui.tokens.HeadingVariant
 import io.github.raincoatui.ui.LocalRaincoatTokens
 import io.github.raincoatui.ui.raincoatShadow
@@ -100,7 +104,10 @@ public fun RaincoatCard(
     val padding = (card.border.width + card.padding).dp
     val gap = card.gap.dp
 
-    Column(
+    CardLayout(
+        hasMedia = media != null,
+        padding = padding,
+        gap = gap,
         modifier = modifier
             .fillMaxWidth()
             .cardFocusRing(
@@ -112,13 +119,17 @@ public fun RaincoatCard(
             )
             .then(
                 if (onClick != null) {
-                    // One button for the whole card, whose semantics merge the card's content.
-                    Modifier.clickable(
-                        interactionSource = source,
-                        indication = null,
-                        role = Role.Button,
-                        onClick = onClick,
-                    )
+                    // One button for the whole card, whose semantics merge the card's content. The
+                    // title is not a stop of its own in it, so the button is the heading that
+                    // people move to.
+                    Modifier
+                        .semantics { heading() }
+                        .clickable(
+                            interactionSource = source,
+                            indication = null,
+                            role = Role.Button,
+                            onClick = onClick,
+                        )
                 } else {
                     // The parts of a static card are read together, title first.
                     Modifier.semantics { isTraversalGroup = true }
@@ -129,36 +140,69 @@ public fun RaincoatCard(
             // The media's top corners follow the card's.
             .clip(shape),
     ) {
+        RaincoatHeading(
+            text = title,
+            level = level,
+            // In a static card, whose parts are read one by one, read before the media above it.
+            modifier = Modifier.fillMaxWidth().semantics { traversalIndex = -1f },
+            variant = HeadingVariant.HeadingSm,
+        )
         if (media != null) {
             Box(Modifier.fillMaxWidth()) { media() }
         }
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                // Below the media, the gap between parts; without it, the padding.
-                .padding(start = padding, end = padding, bottom = padding, top = if (media != null) gap else padding),
-            verticalArrangement = Arrangement.spacedBy(gap),
-        ) {
-            RaincoatHeading(
-                text = title,
-                level = level,
-                // Read first, though the media is drawn above it.
-                modifier = Modifier.semantics { traversalIndex = -1f },
-                variant = HeadingVariant.HeadingSm,
-            )
-            if (content != null) {
-                Column(Modifier.fillMaxWidth()) { content() }
+        if (content != null) {
+            Column(Modifier.fillMaxWidth()) { content() }
+        }
+        if (footer != null) {
+            // At the end edge, which is the left in right-to-left layouts, in rows.
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(gap, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(gap),
+            ) {
+                footer()
             }
-            if (footer != null) {
-                // At the end edge, which is the left in right-to-left layouts, in rows.
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(gap, Alignment.End),
-                    verticalArrangement = Arrangement.spacedBy(gap),
-                ) {
-                    footer()
-                }
-            }
+        }
+    }
+}
+
+/**
+ * The parts of a card in a column: the media at the top, edge to edge, then the title and the rest
+ * inside the padding, a gap apart.
+ *
+ * The title is the first child, before the media, and is placed first. An interactive card is read
+ * as one stop, its parts in the order they are placed, and `traversalIndex` does not change that.
+ */
+@Composable
+private fun CardLayout(
+    hasMedia: Boolean,
+    padding: Dp,
+    gap: Dp,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Layout(content, modifier) { measurables, constraints ->
+        val inset = padding.roundToPx()
+        val space = gap.roundToPx()
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val media = if (hasMedia) measurables[1].measure(loose) else null
+        // Below the media, the gap between parts; without it, the padding.
+        val top = if (media != null) media.height + space else inset
+        // From the top down, each part is offered the height that is left, as in a column: a list
+        // in a card of a fixed height scrolls in it.
+        var bottom = top
+        val inPadding = measurables.filterIndexed { index, _ -> !(hasMedia && index == 1) }.mapIndexed { index, part ->
+            val y = if (index == 0) top else bottom + space
+            val placeable = part.measure(loose.offset(horizontal = -2 * inset, vertical = -(y + inset)))
+            bottom = y + placeable.height
+            placeable to y
+        }
+        val width = maxOf(media?.width ?: 0, inPadding.maxOf { (part, _) -> part.width } + 2 * inset)
+        layout(constraints.constrainWidth(width), constraints.constrainHeight(bottom + inset)) {
+            val (title, titleTop) = inPadding.first()
+            title.placeRelative(inset, titleTop)
+            media?.placeRelative(0, 0)
+            for ((part, y) in inPadding.drop(1)) part.placeRelative(inset, y)
         }
     }
 }

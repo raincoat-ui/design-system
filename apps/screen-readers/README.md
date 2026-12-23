@@ -16,8 +16,9 @@ choose it, then **Run workflow**. Each job keeps a transcript, `heard-…`, with
 thing that was done and what was heard after it. On a pull request it runs only when the walk itself
 changes, and nothing waits for it.
 
-It does not judge. A job fails when a walk breaks off, never because of what was said: whether the
-words are right is read from the transcript, next to the component's spec.
+It judges little. A job fails when a walk breaks off, or when a fault that an audit found is back.
+Whether everything else that was said is right is read from the transcript, next to the component's
+spec.
 
 What it cannot tell:
 

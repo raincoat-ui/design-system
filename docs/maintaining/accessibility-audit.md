@@ -6,7 +6,12 @@ it makes sense. This audit does, with the assistive technology itself.
 
 Do it before a stable release, and again for each component whose behavior changed since.
 
-STATUS
+**Status on 2026-12-23: the first audit, of 0.1.0-next.7, is not finished.** NVDA in Chrome and in
+Firefox, and TalkBack, have gone through every component. VoiceOver on the iPhone simulator has gone
+through all but parts of the Card and the Input, and VoiceOver in Safari is still to come. It is done by
+an AI agent with the screen readers workflow below, not by a person on real devices. What it has found is
+in the issues labeled
+[accessibility](https://github.com/raincoat-ui/design-system/issues?q=label%3Aaccessibility).
 
 ## Who does it
 

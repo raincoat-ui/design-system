@@ -1,5 +1,9 @@
 package io.github.raincoatui.ui.components
 
+import android.view.View
+import android.view.accessibility.AccessibilityManager
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityNodeProvider
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -8,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -28,6 +33,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -73,6 +79,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -240,6 +247,38 @@ class RaincoatCardTest(themeId: String) {
     }
 
     @Test
+    fun `TalkBack is given the title of an interactive card first, then its media and body`() {
+        lateinit var view: View
+        show {
+            view = LocalView.current
+            Order(onClick = {})
+        }
+        val manager = RuntimeEnvironment.getApplication().getSystemService(AccessibilityManager::class.java)
+        shadowOf(manager).setEnabled(true)
+        val card = compose.onNode(hasClickAction()).fetchSemanticsNode()
+        compose.runOnIdle {
+            val nodes = view.accessibilityNodeProvider
+            val node = requireNotNull(nodes.createAccessibilityNodeInfo(card.id))
+            assertTrue("people move to the card by heading", node.isHeading)
+            // TalkBack reads the parts of a single stop in this order, whatever their traversalIndex.
+            assertEquals(
+                listOf("Order 1042", "A parcel at a front door", "Delivered on Monday"),
+                nodes.parts(node),
+            )
+        }
+    }
+
+    /** What the nodes inside [node] say, in the order they are given to an accessibility service. */
+    private fun AccessibilityNodeProvider.parts(node: AccessibilityNodeInfo): List<String> {
+        // The id of a child is not public. Its upper half is the id its provider knows it by.
+        val childId = AccessibilityNodeInfo::class.java.getMethod("getChildId", Int::class.java)
+        return (0 until node.childCount).flatMap { index ->
+            val child = requireNotNull(createAccessibilityNodeInfo(((childId(node, index) as Long) shr 32).toInt()))
+            listOfNotNull((child.contentDescription ?: child.text)?.toString()) + parts(child)
+        }
+    }
+
+    @Test
     fun `a touch anywhere on an interactive card, Enter, and Space activate it`() {
         var clicks = 0
         show(keyboard = true) { Order(onClick = { clicks++ }) }
@@ -370,6 +409,20 @@ class RaincoatCardTest(themeId: String) {
         val box = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
         val title = compose.onNodeWithText("Order 1042", useUnmergedTree = true).getUnclippedBoundsInRoot()
         assertEquals("the title, the gap below the media", 40 + card.gap, (title.top - box.top).value.toDouble(), 0.5)
+    }
+
+    @Test
+    fun `a list in a card of a fixed height scrolls in the height that is left`() {
+        val card = tokens().card
+        show {
+            RaincoatCard("Storage", level = 3, modifier = Modifier.width(300.dp).height(200.dp).testTag(tag)) {
+                LazyColumn(Modifier.testTag("list")) { items(50) { Box(Modifier.size(40.dp)) } }
+            }
+        }
+        val box = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+        val list = compose.onNodeWithTag("list").getUnclippedBoundsInRoot()
+        val inset = (card.border.width + card.padding).toFloat()
+        assertEquals("the padding below the list", inset, (box.bottom - list.bottom).value, 0.5f)
     }
 
     @Test

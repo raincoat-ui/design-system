@@ -9,18 +9,6 @@ async function readAll(person, name, screen) {
 }
 
 export const screens = {
-  async button(person) {
-    await readAll(person, "Button", "button");
-    person.section("Button: a loading button, a disabled one, and one that works");
-    await person.open("button");
-    await person.to("Save changes");
-    await person.act();
-    await person.to("Publish");
-    await person.act();
-    await person.next();
-    await person.act();
-  },
-
   async input(person) {
     await readAll(person, "Input", "input");
     person.section("Input: send an empty form, then correct it");
@@ -38,6 +26,8 @@ export const screens = {
     await readAll(person, "Card", "card");
     person.section("Card: activate a card");
     await person.open("card");
+    const [first] = await person.to("Order 1042");
+    person.check(first.startsWith("Order 1042"), "a card is read title first, before its picture");
     await person.to("Start a return");
     await person.act();
   },
@@ -114,5 +104,18 @@ export const screens = {
 
   async typography(person) {
     await readAll(person, "Typography", "typography");
+  },
+
+  // The last, because the emulator is slow at first, and what is said on the first screen can get lost.
+  async button(person) {
+    await readAll(person, "Button", "button");
+    person.section("Button: a loading button, a disabled one, and one that works");
+    await person.open("button");
+    await person.to("Save changes");
+    await person.act();
+    await person.to("Publish");
+    await person.act();
+    await person.next();
+    await person.act();
   },
 };
