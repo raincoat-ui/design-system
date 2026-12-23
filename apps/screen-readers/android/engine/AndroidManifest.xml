@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A speech engine that writes down what it is asked to say. See Engine.java. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="io.github.raincoatui.hearing">
+    <uses-sdk android:minSdkVersion="33" android:targetSdkVersion="36" />
+    <application android:label="Hearing" android:allowBackup="false">
+        <service android:name=".Engine" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.TTS_SERVICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="android.speech.tts" android:resource="@xml/engine" />
+        </service>
+    </application>
+</manifest>

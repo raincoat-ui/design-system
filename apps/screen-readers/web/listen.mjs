@@ -1,0 +1,232 @@
+#!/usr/bin/env node
+// Goes through the web reference app with a real screen reader, as a person would who cannot see it,
+// and writes down everything that is heard:
+//
+//   node web/listen.mjs <nvda|voiceover> <chrome|firefox|safari> <folder of the built app> <results> [screen ...]
+//
+// It reports and does not judge: whether what is heard is right is read from the transcript, next to
+// the component's spec (docs/maintaining/accessibility-audit.md). It takes over the keyboard and the
+// screen reader's settings, so it runs on the machines of CI and not on a person's own.
+import { spawn } from "node:child_process";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import * as guidepup from "@guidepup/guidepup";
+import { recorder } from "../record.mjs";
+import { servePage } from "./page.mjs";
+import { screens } from "./screens.mjs";
+
+const [readerName, browserName, app, results, ...wanted] = process.argv.slice(2);
+if (!results || !["nvda", "voiceover"].includes(readerName)) {
+  console.error("usage: listen.mjs <nvda|voiceover> <browser> <built app> <results> [screen ...]");
+  process.exit(2);
+}
+if (!process.env.CI) {
+  console.error(
+    "This takes over the keyboard and the screen reader's settings. It runs in CI only.",
+  );
+  process.exit(2);
+}
+
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const reader = readerName === "nvda" ? guidepup.nvda : guidepup.voiceOver;
+const keys = reader.keyboardCommands ?? reader.keyCodeCommands;
+
+/** How each browser is started, with a profile of its own that asks no questions. */
+const browsers = {
+  chrome(url) {
+    const program = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
+    const profile = mkdtempSync(join(tmpdir(), "chrome-"));
+    return [
+      program,
+      `--user-data-dir=${profile}`,
+      "--no-first-run",
+      "--no-default-browser-check",
+      "--disable-sync",
+      "--start-maximized",
+      url,
+    ];
+  },
+  firefox(url) {
+    const program = "C:\\Program Files\\Mozilla Firefox\\firefox.exe";
+    const profile = mkdtempSync(join(tmpdir(), "firefox-"));
+    const preferences = {
+      "browser.aboutwelcome.enabled": false,
+      "browser.shell.checkDefaultBrowser": false,
+      "browser.startup.homepage_override.mstone": "ignore",
+      "datareporting.policy.dataSubmissionEnabled": false,
+      "termsofuse.bypassNotification": true,
+      "trailhead.firstrun.didSeeAboutWelcome": true,
+    };
+    writeFileSync(
+      join(profile, "user.js"),
+      Object.entries(preferences)
+        .map(([name, value]) => `user_pref(${JSON.stringify(name)}, ${JSON.stringify(value)});\n`)
+        .join(""),
+    );
+    return [program, "-no-remote", "-profile", profile, url];
+  },
+  safari: (url) => ["/usr/bin/open", "-a", "Safari", url],
+};
+
+const page = await servePage(resolve(app));
+const record = recorder(results, `${readerName}-${browserName}`, `${readerName}, ${browserName}`);
+
+/** Everything heard since the last time this was asked. */
+async function heard() {
+  const phrases = [...(await reader.spokenPhraseLog())];
+  await reader.clearSpokenPhraseLog();
+  return phrases;
+}
+
+const FULL = { capture: true };
+
+/** What a scenario can do. Every one of these is written down with what was heard. */
+const person = {
+  readerName,
+  wait,
+  section: record.section,
+  /** Does something, and writes down what is said, also what is said up to `listen` ms later. */
+  async step(did, action, { listen = 0, note } = {}) {
+    await heard();
+    await action();
+    if (listen > 0) await reader.capture(() => wait(listen), FULL);
+    return record.step({ did, heard: await heard(), focus: await page.focus(), note });
+  },
+  press(key, options = {}) {
+    const real = readerName === "voiceover" ? key.replace(/^(Shift\+)?Tab$/, "Alt+$1Tab") : key;
+    return this.step(options.did ?? key, () => reader.press(real, FULL), options);
+  },
+  type(text, options) {
+    return this.step(`type “${text}”`, () => reader.type(text, { capture: false }), {
+      listen: 1500,
+      ...options,
+    });
+  },
+  next: () => person.step("next", () => reader.next(FULL)),
+  previous: () => person.step("previous", () => reader.previous(FULL)),
+  /** Activates what the screen reader is on. */
+  act: (options) => person.step("activate", () => reader.act(FULL), options),
+  listen: (seconds) =>
+    person.step(`listen for ${seconds} s`, () => reader.capture(() => wait(seconds * 1000), FULL)),
+  ask: (code) => page.run(code),
+  note: (did, text) => record.step({ did, heard: [], note: text }),
+
+  /** To the start of the page, with the reading cursor. */
+  async top() {
+    if (readerName === "nvda") {
+      // Out of a field first, where the arrow keys move in its text.
+      await reader.perform(keys.exitFocusMode, { capture: false });
+      await reader.press("Control+Home", FULL);
+    } else {
+      await reader.perform(keys.moveToAreaTop ?? keys.moveToFirst, FULL);
+    }
+    return record.step({ did: "to the top", heard: await heard(), focus: await page.focus() });
+  },
+
+  /** From where the reading cursor is, item by item, until it stays where it is. */
+  async walk({ most = 120, back = false } = {}) {
+    let last;
+    let same = 0;
+    for (let count = 0; count < most && same < 2; count++) {
+      const { heard: phrases } = back ? await this.previous() : await this.next();
+      const words = phrases.join(" ");
+      same = words === last ? same + 1 : 0;
+      last = words;
+    }
+  },
+
+  /** Through the page's headings, until there are no more. */
+  async headings(most = 30) {
+    await this.top();
+    let last;
+    for (let count = 0; count < most; count++) {
+      const { heard: phrases } = await this.step("next heading", () => reader.nextHeading(FULL));
+      const words = phrases.join(" ");
+      if (/no (more|next) heading|not found/i.test(words) || words === last) return;
+      last = words;
+    }
+  },
+
+  /** With Tab through everything that takes focus, until the first of them comes round again. */
+  async tab({ most = 40 } = {}) {
+    let first;
+    for (let count = 0; count < most; count++) {
+      const { focus } = await this.press("Tab");
+      if (first !== undefined && focus === first) return;
+      if (focus === null && count > 0) return;
+      first ??= focus;
+    }
+  },
+
+  /** With Tab to the control of this name, as a person without a mouse gets there. */
+  async tabTo(name, { most = 40 } = {}) {
+    for (let count = 0; count < most; count++) {
+      if ((await page.focus())?.includes(name)) return;
+      await this.press("Tab");
+    }
+    throw new Error(`Tab did not reach “${name}”`);
+  },
+
+  async open(path) {
+    await page.go(path);
+    await wait(1500);
+    await heard();
+    // The keyboard starts at the top of the page, not in the browser's own controls.
+    await page.run("document.body.tabIndex = -1, document.body.focus(), document.body.blur(), 0");
+  },
+};
+
+/** Brings the browser's window to the front, where the keys go. */
+async function toFront() {
+  if (readerName === "voiceover") {
+    await guidepup.macOSActivate("Safari");
+    await wait(1000);
+    return;
+  }
+  for (let attempt = 0; attempt < 10; attempt++) {
+    await reader.perform(keys.reportTitle, FULL);
+    const title = await reader.lastSpokenPhrase();
+    console.log(`In front: ${title}`);
+    if (/raincoat reference app/i.test(title)) return;
+    await reader.press("Alt+Escape", { capture: false });
+    await wait(500);
+  }
+  throw new Error("The browser did not come to the front");
+}
+
+let failed = 0;
+await reader.start({ capture: true });
+try {
+  const [program, ...options] = browsers[browserName](`${page.url}/`);
+  const opened = page.opened();
+  spawn(program, options, { detached: true, stdio: "ignore" }).unref();
+  await opened;
+  await wait(3000);
+  await toFront();
+  record.section("Versions");
+  record.step({
+    did: "browser",
+    heard: [],
+    note: await page.run("navigator.userAgent"),
+  });
+  if (readerName === "voiceover") {
+    // Into the page: VoiceOver starts on the window around it.
+    await person.step("interact with the page", () => reader.interact(FULL));
+  }
+  for (const [name, visit] of Object.entries(screens)) {
+    if (wanted.length > 0 && !wanted.includes(name)) continue;
+    try {
+      await visit(person);
+    } catch (error) {
+      // One screen that went wrong does not keep the others from being heard.
+      failed += 1;
+      record.step({ did: `${name} broke off`, heard: [], note: error.message });
+      console.error(error);
+    }
+  }
+} finally {
+  await reader.stop();
+  page.close();
+}
+process.exit(failed > 0 ? 1 : 0);

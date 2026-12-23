@@ -18,7 +18,8 @@
   "ignore": [
     "@raincoat-ui/docs",
     "@raincoat-ui/reference-web-next",
-    "@raincoat-ui/reference-web-vite"
+    "@raincoat-ui/reference-web-vite",
+    "@raincoat-ui/screen-readers"
   ],
   "changedFilePatterns": [
     "src/**",

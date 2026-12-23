@@ -1,0 +1,16 @@
+{
+  "name": "@raincoat-ui/screen-readers",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Walks the reference apps with real screen readers (NVDA, VoiceOver, TalkBack) and writes down what each one says.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "web": "node web/listen.mjs",
+    "android": "node android/listen.mjs"
+  },
+  "devDependencies": {
+    "@guidepup/guidepup": "0.41.0",
+    "@guidepup/setup": "0.30.0"
+  }
+}
