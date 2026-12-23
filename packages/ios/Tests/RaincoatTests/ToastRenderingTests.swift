@@ -380,6 +380,42 @@
             #expect(model.queue.deadline == 104)
         }
 
+        /// RFC 0008, amended: the toast moves to an open dialog and back, with the time it has left.
+        @MainActor
+        @Test func aToastMovesToAnOpenDialogAndBackKeepsItsTimeAndIsAnnouncedOnce() {
+            let clock = Recorder()
+            let model = ToastHostModel(now: { clock.now }, announce: { clock.announced.append($0) })
+            let dialog = UUID()
+            model.show(RaincoatToast("Message archived"))
+            // A pointer over the toast, which leaves it when it moves.
+            clock.now = 1
+            model.setPaused(.hover, true)
+            clock.now = 3
+            model.setOpen(dialog, true)
+            #expect(model.dialog == nil)
+            model.setVisible(dialog, true)
+            #expect(model.dialog == dialog)
+            #expect(model.queue.pauses.isEmpty)
+            #expect(model.queue.deadline == 8)
+
+            model.setOpen(dialog, false)
+            #expect(model.dialog == nil)
+            #expect(model.queue.deadline == 8)
+            #expect(clock.announced == ["Message archived"])
+        }
+
+        @MainActor
+        @Test func theHostStopsTheTimerBehindASystemAlert() {
+            let clock = Recorder()
+            let model = ToastHostModel(now: { clock.now }, announce: { _ in })
+            model.show(RaincoatToast("Message archived"))
+            clock.now = 2
+            model.setPaused(.alert, true)
+            clock.now = 100
+            model.setPaused(.alert, false)
+            #expect(model.queue.deadline == 104)
+        }
+
         @Test func theAnnouncementWaitsForWhatVoiceOverIsSaying() {
             let announcement = toastAnnouncement("Link copied")
             #expect(String(announcement.characters) == "Link copied")

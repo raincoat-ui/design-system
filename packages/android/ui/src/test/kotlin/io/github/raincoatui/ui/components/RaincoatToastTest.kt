@@ -38,8 +38,12 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -432,6 +436,158 @@ class RaincoatToastTest(themeId: String) {
         compose.waitForIdle()
         assertNull(shown.result)
         assertEquals(before, toast().getUnclippedBoundsInRoot())
+    }
+
+    // Over a dialog or a sheet (RFC 0008, amended)
+
+    private var dialogOpen by mutableStateOf(false)
+    private var dismissals = 0
+    private val inDialog = hasAnyAncestor(isDialog())
+
+    /** A screen with a toast host, and a dialog or a bottom sheet over it while [dialogOpen]. */
+    private fun hostBehindADialog(state: RaincoatToastHostState, sheet: Boolean = false, keyboard: Boolean = false) {
+        dialogOpen = false
+        dismissals = 0
+        host(state, keyboard) { screen ->
+            screen()
+            val dismiss: () -> Unit = { dismissals++ }
+            if (sheet) {
+                RaincoatSheet(dialogOpen, dismiss, "Share file", titleLevel = 2) { RaincoatText("Anyone can view it.") }
+            } else {
+                RaincoatDialog(dialogOpen, dismiss, "Share file", titleLevel = 2) { RaincoatText("Anyone can view it.") }
+            }
+        }
+    }
+
+    /**
+     * Opens or closes the dialog. The toast moves a few frames later: the dialog's window comes up,
+     * then the theme learns of it, then the toast is drawn in its new place. Each needs what the
+     * frame before it changed, so the test idles between them, as a device does.
+     */
+    private fun setDialog(open: Boolean) {
+        compose.runOnIdle { dialogOpen = open }
+        repeat(5) {
+            compose.mainClock.advanceTimeByFrame()
+            compose.waitForIdle()
+        }
+    }
+
+    @Test
+    fun `a toast shown while a dialog or sheet is open is drawn over it, at the bottom, and can be used`() {
+        for (sheet in listOf(false, true)) {
+            val state = RaincoatToastHostState()
+            hostBehindADialog(state, sheet)
+            setDialog(true)
+            val shown = showToastWithUndo(state)
+            // One toast, in the dialog's window and not on the screen behind.
+            compose.onNode(isToast).assert(inDialog)
+            compose.onNodeWithText("Message archived").assert(inDialog)
+                .assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+            val toast = toast().fetchSemanticsNode().boundsInWindow
+            val margin = tokens().toast.margin.toFloat()
+            assertEquals(800f - margin, toast.bottom, 1f)
+            assertEquals(240f, toast.center.x, 1f)
+
+            // Its action is the toast's: a touch on it is not one on the scrim.
+            compose.onNodeWithText("Undo").performClick()
+            compose.waitForIdle()
+            assertEquals(RaincoatToastResult.ActionPerformed, shown.result)
+            assertEquals(0, dismissals)
+        }
+    }
+
+    @Test
+    fun `a touch beside a toast is still the dialog's`() {
+        val state = RaincoatToastHostState()
+        hostBehindADialog(state)
+        setDialog(true)
+        showToastWithUndo(state)
+        compose.onNode(isDialog()).performTouchInput { click(Offset(2f, bottom - 2f)) }
+        compose.waitForIdle()
+        assertEquals(1, dismissals)
+        assertTrue(isShown("Message archived"))
+    }
+
+    @Test
+    fun `Escape in a toast over a dialog closes the toast, and not the dialog`() {
+        val state = RaincoatToastHostState()
+        hostBehindADialog(state, keyboard = true)
+        setDialog(true)
+        val shown = showToastWithUndo(state)
+        compose.onNodeWithContentDescription("Close").requestFocus().assertIsFocused()
+            .performKeyInput { pressKey(Key.Escape) }
+        compose.waitForIdle()
+        assertEquals(RaincoatToastResult.Closed, shown.result)
+        assertEquals(0, dismissals)
+    }
+
+    @Test
+    fun `a toast moves over a dialog that opens and back when it closes, keeps its time, and is announced once`() {
+        compose.mainClock.autoAdvance = false
+        val state = RaincoatToastHostState()
+        hostBehindADialog(state)
+        val shown = showToast(state, "Message archived")
+        val message = compose.onNodeWithText("Message archived")
+        message.assert(!inDialog).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+        advance(2000)
+
+        setDialog(true)
+        message.assert(inDialog).assert(SemanticsMatcher.keyNotDefined(SemanticsProperties.LiveRegion))
+        advance(2000)
+
+        // It is back on the screen as soon as the dialog starts to leave.
+        setDialog(false)
+        message.assert(!inDialog).assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion))
+        advance(1500)
+        assertNull(shown.result)
+        advance(700)
+        assertEquals(RaincoatToastResult.Closed, shown.result)
+    }
+
+    @Test
+    fun `a pointer over a toast that moves over a dialog does not stop its timer for good`() {
+        compose.mainClock.autoAdvance = false
+        val state = RaincoatToastHostState()
+        hostBehindADialog(state)
+        val shown = showToast(state, "Message archived")
+        toast().performMouseInput { enter(center) }
+        frames()
+        advance(10_000)
+        assertNull(shown.result)
+        setDialog(true)
+        advance(6500)
+        assertEquals(RaincoatToastResult.Closed, shown.result)
+    }
+
+    @Test
+    fun `of two dialogs, the topmost has the toast, and the one under it has it back`() {
+        val state = RaincoatToastHostState()
+        var second by mutableStateOf(false)
+        host(state) { screen ->
+            screen()
+            RaincoatDialog(open = true, onDismissRequest = {}, title = "Address", titleLevel = 2) {
+                RaincoatText("12 Harbour Street")
+                RaincoatAlertDialog(
+                    open = second,
+                    onCancel = {},
+                    onConfirm = {},
+                    title = "Delete this address?",
+                    titleLevel = 2,
+                    confirmLabel = "Delete address",
+                    cancelLabel = "Cancel",
+                )
+            }
+        }
+        frames()
+        showToastWithUndo(state)
+        fun titled(title: String) = hasAnyAncestor(isDialog() and hasAnyDescendant(hasText(title)))
+        toast().assert(titled("Address"))
+        compose.runOnIdle { second = true }
+        frames()
+        toast().assert(titled("Delete this address?"))
+        compose.runOnIdle { second = false }
+        frames()
+        toast().assert(titled("Address"))
     }
 
     // Colors and measurements, drawn on its own

@@ -3,8 +3,9 @@ import SwiftUI
 
 /// The Toast in the states of its spec, shown the way an app shows them: from buttons, inside a
 /// toast host. The screen keeps a bar of its own at the bottom, declared as a safe area inset
-/// outside the host, so the toasts sit above it, and a search field, to bring up the keyboard. An
-/// action writes its name in the line at the top, which is how the UI tests see that it ran.
+/// outside the host, so the toasts sit above it, a search field, to bring up the keyboard, and a
+/// dialog that shows a toast while it stays open. An action writes its name in the line at the top,
+/// which is how the UI tests see that it ran.
 struct ToastScreen: View {
     @State private var lastAction = "Nothing yet"
 
@@ -22,6 +23,7 @@ private struct ToastScreenContent: View {
     @Tokens private var tokens
     @Environment(\.showRaincoatToast) private var showToast
     @State private var search = ""
+    @State private var isEditing = false
 
     var body: some View {
         ScrollView {
@@ -45,6 +47,7 @@ private struct ToastScreenContent: View {
                     showToast(RaincoatToast("First link copied", closeLabel: "Close"))
                     showToast(RaincoatToast("Second link copied", closeLabel: "Close"))
                 }
+                RaincoatButton("Edit address", variant: .secondary) { isEditing = true }
                 TextField(
                     "Search", text: $search,
                     prompt: Text("Search").foregroundStyle(Color(tokens.color.fg.muted))
@@ -61,6 +64,23 @@ private struct ToastScreenContent: View {
         }
         .foregroundStyle(Color(tokens.color.fg.default))
         .background(Color(tokens.color.bg.canvas))
+        // Presented from inside the host. It stays open when the draft is saved, and the toast is
+        // drawn in it.
+        .raincoatDialog(Text("Address"), titleLevel: 2, isPresented: $isEditing) {
+            VStack(alignment: .leading) {
+                Text("12 Harbour Street")
+                Text("Changes are kept as a draft until you save the address.")
+            }
+        } actions: {
+            RaincoatButton("Cancel") { isEditing = false }
+            RaincoatButton("Save draft", variant: .primary) {
+                showToast(
+                    RaincoatToast(
+                        "Draft saved", action: .init("Undo") { lastAction = "Undo draft" }, closeLabel: "Close"
+                    )
+                )
+            }
+        }
     }
 }
 

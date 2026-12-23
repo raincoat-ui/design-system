@@ -423,6 +423,10 @@ private fun ModalWindow(
     ) { shown -> if (shown) 1f else 0f }
     if (!transition.currentState && !transition.targetState) return
 
+    // While it is open, toasts are drawn over it. One shown as it leaves is the screen's.
+    val layer = remember { ModalLayer() }
+    if (open) OpenModalEffect(layer)
+
     val dismiss by rememberUpdatedState(onDismissRequest)
     // The window of the dialog takes the screen's layout direction, and its input mode: a keyboard
     // in use on the screen is in use in the dialog, as Android's touch mode is one for every
@@ -448,8 +452,12 @@ private fun ModalWindow(
             if (screenInputMode == InputMode.Keyboard) inputModes.requestInputMode(InputMode.Keyboard)
             initialFocus?.requestFocus()
         }
-        CompositionLocalProvider(LocalLayoutDirection provides direction) {
-            ModalScreen(look, progress::value, dismissOnScrim, dismiss = { dismiss() }, content)
+        CompositionLocalProvider(LocalLayoutDirection provides direction, LocalModalLayer provides layer) {
+            Box(Modifier.fillMaxSize()) {
+                ModalScreen(look, progress::value, dismissOnScrim, dismiss = { dismiss() }, content)
+                // Beside the dialog's own content, so that Escape in a toast closes the toast.
+                ToastsOverModal(layer)
+            }
         }
     }
 }

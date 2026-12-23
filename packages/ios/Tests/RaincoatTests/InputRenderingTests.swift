@@ -310,4 +310,27 @@
         let drawing = try Drawing(field(isReadOnly: true))
         #expect(!drawing.columns(with: input.fg.default).isEmpty)
     }
+
+    @MainActor
+    @Test(arguments: allThemes, InputSize.allCases)
+    func aReadOnlyValueThatWrapsKeepsItsLineHeightAndPadding(theme: RaincoatTheme, size: InputSize) throws {
+        let input = tokens(.light, in: theme).input
+        let style = InputMeasurements(input, size: size).value
+        // Lines broken by hand, so that their number does not depend on the font.
+        @MainActor func drawn(lines: Int) throws -> Drawing {
+            try Drawing(
+                RaincoatInput(
+                    "Account", text: .constant(Array(repeating: "DE89", count: lines).joined(separator: "\n")),
+                    size: size, isReadOnly: true, isLabelHidden: true
+                ),
+                theme: theme
+            )
+        }
+        // One line is as tall as the token says, and each further line adds the style's line
+        // height: the space above the first line and below the last stays the same.
+        let one = try drawn(lines: 1)
+        #expect(one.height == Int(height(input, size)))
+        let four = try drawn(lines: 4)
+        #expect(abs(Double(four.height - one.height) - 3 * style.lineHeight * style.size) <= 3)
+    }
 #endif

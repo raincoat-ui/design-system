@@ -13,6 +13,37 @@ enum ToastPause: Hashable, CaseIterable, Sendable {
     case focus
     /// The app is in the background.
     case background
+    /// A system alert is over the screen. Nothing can be drawn over it, the toast included.
+    case alert
+}
+
+/// The dialogs and sheets presented from inside a toast host, in the order they opened. The
+/// topmost draws the host's toasts, so that a toast is never behind it (RFC 0008, amended).
+///
+/// A dialog counts from when its panel is on the screen until the app or the person closes it. A
+/// toast shown as a dialog leaves is the screen's, and one shown before the panel comes up waits
+/// for it on the screen.
+struct ToastLayers<ID: Hashable> {
+    private var open: [ID] = []
+    private var visible: Set<ID> = []
+
+    /// The dialog or sheet that draws the toasts, or nil when the screen does.
+    var top: ID? { open.last { visible.contains($0) } }
+
+    /// Whether the app has the dialog open.
+    mutating func setOpen(_ id: ID, _ isOpen: Bool) {
+        open.removeAll { $0 == id }
+        if isOpen { open.append(id) }
+    }
+
+    /// Whether the dialog's panel is on the screen, which it still is while it leaves.
+    mutating func setVisible(_ id: ID, _ isVisible: Bool) {
+        if isVisible {
+            visible.insert(id)
+        } else {
+            visible.remove(id)
+        }
+    }
 }
 
 /// The toasts of one host: the one on the screen, and those waiting after it, in order.

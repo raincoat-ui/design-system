@@ -56,16 +56,19 @@ host about any bar the app keeps at the bottom of the screen, so the toast sits 
 
 ## With a dialog or sheet
 
-On the web, a toast shown while a dialog or sheet is open appears above it. On iOS and Android it
-appears on the screen behind, where the dialog covers it and its buttons cannot be reached. This
-is tracked in [issue 68](https://github.com/raincoat-ui/design-system/issues/68).
+A toast shown while a dialog or sheet is open appears above it: at the bottom of the window on the
+web and Android, and at the bottom of the sheet on iOS. When the dialog closes first, the toast
+stays on the screen for the time it has left.
 
 - When an action closes the dialog, close it, then show the toast. On Android, show it from the
   screen's coroutine scope: a scope remembered in the dialog ends when the dialog closes, and the
   toast with it.
-- When the dialog stays open, show the result in the dialog, such as a button that reads "Link
-  copied".
-- Do not put a toast host inside a dialog or sheet.
+- When the dialog stays open, prefer to show the result in the dialog, such as a button that reads
+  "Link copied". A toast there can cover the dialog's own buttons until it closes.
+- Do not put a toast host inside a dialog or sheet. The screen's host reaches it: on iOS, present
+  the dialog from inside the host, and on Android, use both in the same `RaincoatTheme`.
+- On iOS nothing can be drawn over an alert dialog, which is the system's. A toast waits behind
+  it, with its time stopped.
 
 ## Do and don't
 

@@ -18,6 +18,8 @@ import io.github.raincoatui.tokens.ColorMode
 import io.github.raincoatui.tokens.Density
 import io.github.raincoatui.tokens.RaincoatTheme
 import io.github.raincoatui.tokens.RaincoatTokenSet
+import io.github.raincoatui.ui.components.LocalToastStage
+import io.github.raincoatui.ui.components.ToastStage
 
 /**
  * The tokens in effect: those of the theme, color mode, and density given to [RaincoatTheme].
@@ -51,7 +53,14 @@ public fun RaincoatTheme(
     val tokens = remember(theme, darkTheme, increasedContrast, density) {
         theme.tokens(ColorMode.of(isDark = darkTheme, increasedContrast = increasedContrast), density)
     }
-    CompositionLocalProvider(LocalRaincoatTokens provides tokens, content = content)
+    // Toasts and dialogs find each other through the outermost theme, so that a toast is drawn over
+    // a dialog that is open.
+    val stage = LocalToastStage.current ?: remember { ToastStage() }
+    CompositionLocalProvider(
+        LocalRaincoatTokens provides tokens,
+        LocalToastStage provides stage,
+        content = content,
+    )
 }
 
 /** Whether the person has asked the system for more contrast. False before Android 14. */

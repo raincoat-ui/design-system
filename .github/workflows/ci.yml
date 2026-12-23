@@ -176,6 +176,7 @@ jobs:
       # Gradle, into ~/.m2. Without a cache, a rate limit at Maven's mirror fails the tests. The
       # restore key lets a changed build file start from the previous downloads.
       - name: Cache Gradle and Robolectric downloads
+        id: gradle-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -193,10 +194,19 @@ jobs:
       # specs/snapshots.yaml, in every theme, compared with its baseline in
       # packages/android/ui/src/test/__screenshots__. A missing or different baseline fails the
       # job. --continue runs the other tests and the license gate all the same.
+      #
+      # When the cache matched the build files exactly, it holds every download the build needs,
+      # so Gradle runs offline: online, it still asks Maven Central about some plugins on every
+      # run, and in December about half the runs failed when Central refused a lookup (most
+      # likely its rate limit for shared CI runners).
       - name: Test, and check the licenses of shipped dependencies
+        env:
+          GRADLE_OFFLINE: ${{ steps.gradle-cache.outputs.cache-hit == 'true' }}
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"
-          ./gradlew test licensee --continue --no-daemon --console=plain
+          offline=()
+          if [ "$GRADLE_OFFLINE" = true ]; then offline=(--offline); fi
+          ./gradlew test licensee --continue --no-daemon --console=plain "${offline[@]}"
       # What the snapshots drew for a baseline that is missing or differs, laid out as the
       # baselines are, so that it can be reviewed and committed (CONTRIBUTING.md).
       - name: Keep what the snapshots drew
@@ -385,12 +395,21 @@ jobs:
       - name: Verify the Gradle wrapper
         run: sha256sum --check gradle/wrapper/gradle-wrapper.jar.sha256
       - name: Cache Gradle downloads
+        id: gradle-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
           key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts') }}
+          restore-keys: gradle-${{ runner.os }}-
+      # As in the Android jobs, Gradle runs offline when the cache matched the build files exactly.
+      # Here the scripts below start it, so a script of Gradle's own sets it for every run.
+      - name: Run Gradle offline when the cache matched
+        if: steps.gradle-cache.outputs.cache-hit == 'true'
+        run: |
+          mkdir -p ~/.gradle/init.d
+          echo 'gradle.startParameter.offline = true' > ~/.gradle/init.d/offline.gradle
       - name: Build everything a release publishes
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64"

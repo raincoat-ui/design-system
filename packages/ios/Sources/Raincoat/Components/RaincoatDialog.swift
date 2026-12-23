@@ -63,16 +63,13 @@
             let heading = DialogHeading(
                 title: title, level: titleLevel, description: description, closeLabel: closeLabel
             )
-            return sheet(isPresented: isPresented, onDismiss: onDismiss) {
-                DialogPresentation(
-                    kind: .dialog,
-                    heading: heading,
-                    isDismissDisabled: isDismissDisabled,
-                    close: { isPresented.wrappedValue = false },
-                    content: content(),
-                    actions: actions()
+            return modifier(
+                DialogSheet(
+                    kind: .dialog, heading: heading, isPresented: isPresented,
+                    isDismissDisabled: isDismissDisabled, onDismiss: onDismiss, panel: content,
+                    footer: actions
                 )
-            }
+            )
         }
 
         /// Presents a dialog with no footer, such as one that only shows information. It has a
@@ -115,16 +112,13 @@
             let heading = DialogHeading(
                 title: title, level: titleLevel, description: description, closeLabel: closeLabel
             )
-            return sheet(isPresented: isPresented, onDismiss: onDismiss) {
-                DialogPresentation(
-                    kind: .sheet,
-                    heading: heading,
-                    isDismissDisabled: isDismissDisabled,
-                    close: { isPresented.wrappedValue = false },
-                    content: content(),
-                    actions: actions()
+            return modifier(
+                DialogSheet(
+                    kind: .sheet, heading: heading, isPresented: isPresented,
+                    isDismissDisabled: isDismissDisabled, onDismiss: onDismiss, panel: content,
+                    footer: actions
                 )
-            }
+            )
         }
 
         /// Presents a sheet with no footer. It has a close button, named by `closeLabel`.
@@ -186,6 +180,54 @@
             } message: {
                 if let message { message }
             }
+            .modifier(ToastPauseBehindAlert(isPresented: isPresented.wrappedValue))
+        }
+    }
+
+    /// Presents a dialog or a sheet as the system sheet, and tells the toast host it is presented
+    /// from while it is open, so that the host's toasts are drawn in it rather than behind it.
+    private struct DialogSheet<Panel: View, Footer: View>: ViewModifier {
+        let kind: DialogKind
+        let heading: DialogHeading
+        @Binding var isPresented: Bool
+        let isDismissDisabled: Bool
+        let onDismiss: (() -> Void)?
+        @ViewBuilder let panel: () -> Panel
+        @ViewBuilder let footer: () -> Footer
+
+        @Environment(\.raincoatToastHostModel) private var toastHost
+        @State private var id = UUID()
+
+        func body(content: Content) -> some View {
+            content
+                .sheet(isPresented: $isPresented, onDismiss: onDismiss) {
+                    DialogPresentation(
+                        kind: kind,
+                        heading: heading,
+                        isDismissDisabled: isDismissDisabled,
+                        close: { isPresented = false },
+                        content: panel(),
+                        actions: footer(),
+                        toasts: toastHost.map { ToastArea(model: $0, dialog: id) }
+                    )
+                    .onAppear { toastHost?.setVisible(id, true) }
+                    .onDisappear { toastHost?.setVisible(id, false) }
+                }
+                .onChange(of: isPresented, initial: true) { _, isOpen in toastHost?.setOpen(id, isOpen) }
+        }
+    }
+
+    /// Stops the time of the toast on the screen while a system alert is over it.
+    private struct ToastPauseBehindAlert: ViewModifier {
+        let isPresented: Bool
+
+        @Environment(\.raincoatToastHostModel) private var toastHost
+
+        func body(content: Content) -> some View {
+            content
+                .onChange(of: isPresented) { _, isOpen in toastHost?.setPaused(.alert, isOpen) }
+                // A screen that goes away takes its alert with it.
+                .onDisappear { if isPresented { toastHost?.setPaused(.alert, false) } }
         }
     }
 
@@ -216,6 +258,8 @@
         let close: () -> Void
         let content: Content
         let actions: Actions
+        /// The toasts of the host the dialog is presented from, if there is one.
+        var toasts: ToastArea? = nil
 
         @Tokens private var tokens
         @TextScale(relativeTo: .body) private var textScale
@@ -318,6 +362,8 @@
                 #if canImport(UIKit)
                     .background { EditedFieldReveal(cover: covered) }
                 #endif
+                // Over the dialog's content, and above the keyboard.
+                .overlay(alignment: .bottom) { toasts }
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .top)
             }
             .presentationDetents([detent])
