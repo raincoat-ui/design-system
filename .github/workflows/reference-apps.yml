@@ -79,7 +79,7 @@ jobs:
     # a job that waits a quarter of an hour for one. These tests compare no pixels, so the processor
     # does not matter.
     runs-on: macos-26-intel
-    timeout-minutes: 90
+    timeout-minutes: 120
     permissions:
       contents: read
     strategy:
@@ -134,7 +134,7 @@ jobs:
             -derivedDataPath build/reference-ios
       # A simulator that is still starting can refuse to launch the app, and has then hung the
       # tests until the job timed out. So it is started first, and waited for. Even then iOS goes on
-      # setting itself up for some ten minutes: widgets, wallpapers, search. The tests wait, ten
+      # setting itself up for some ten minutes: widgets, wallpapers, search. The tests wait, twenty
       # minutes at most, until most of that is done, which the load of the last minute shows: it
       # takes no longer in all, because every test then runs faster.
       - name: Start the simulator
@@ -152,7 +152,7 @@ jobs:
           done) > build/machine.log 2>&1 &
           xcrun simctl boot "$SIMULATOR"
           xcrun simctl bootstatus "$SIMULATOR" -b
-          for _ in $(seq 40); do
+          for _ in $(seq 80); do
             load=$(sysctl -n vm.loadavg | awk '{ print int($2) }')
             echo "$(date -u +%T) load $load"
             if [ "$load" -lt 100 ]; then break; fi
@@ -163,22 +163,34 @@ jobs:
       # that the slowest one has taken here. When a test goes over its limit, Xcode collects
       # diagnostics. With a limit of two minutes, that kept the app from launching for minutes, and
       # failed the next test twice.
+      #
+      # Before the first test, XCTest gives iOS a minute to load what the tests drive the app with.
+      # On a busy machine that has been too short. Then no test has run, and all of them start over,
+      # once. A run in which a test has begun is never started over.
       - name: Run the UI tests on the simulator
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
         run: |
           set -o pipefail
-          xcodebuild test-without-building \
-            -project apps/reference-ios/ReferenceApp.xcodeproj \
-            -scheme ReferenceApp \
-            -destination "platform=iOS Simulator,id=$SIMULATOR" \
-            -derivedDataPath build/reference-ios \
-            -resultBundlePath build/reference-ios/results.xcresult \
-            -test-timeouts-enabled YES \
-            -default-test-execution-time-allowance 600 \
-            -maximum-test-execution-time-allowance 600 \
-            -retry-tests-on-failure \
-            -test-iterations 2 | tee build/ui-tests.log
+          run_tests() {
+            rm -rf build/reference-ios/results.xcresult
+            xcodebuild test-without-building \
+              -project apps/reference-ios/ReferenceApp.xcodeproj \
+              -scheme ReferenceApp \
+              -destination "platform=iOS Simulator,id=$SIMULATOR" \
+              -derivedDataPath build/reference-ios \
+              -resultBundlePath build/reference-ios/results.xcresult \
+              -test-timeouts-enabled YES \
+              -default-test-execution-time-allowance 600 \
+              -maximum-test-execution-time-allowance 600 \
+              -retry-tests-on-failure \
+              -test-iterations 2 | tee build/ui-tests.log
+          }
+          if run_tests; then exit 0; fi
+          if grep -q "^Test Case " build/ui-tests.log; then exit 1; fi
+          if ! grep -q "Timed out while loading Accessibility" build/ui-tests.log; then exit 1; fi
+          echo "iOS was not ready for the tests. No test has run, so all of them start over."
+          run_tests
       # xcodebuild has reported success without having run every test.
       - name: Check that every test ran
         run: node tools/reference/ios-tests-ran.mjs build/ui-tests.log
