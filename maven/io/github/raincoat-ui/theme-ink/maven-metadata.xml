@@ -3,15 +3,16 @@
   <groupId>io.github.raincoat-ui</groupId>
   <artifactId>theme-ink</artifactId>
   <versioning>
-    <latest>0.1.0-next.7</latest>
-    <release>0.1.0-next.7</release>
+    <latest>1.0.0</latest>
+    <release>1.0.0</release>
     <versions>
       <version>0.1.0-next.3</version>
       <version>0.1.0-next.4</version>
       <version>0.1.0-next.5</version>
       <version>0.1.0-next.6</version>
       <version>0.1.0-next.7</version>
+      <version>1.0.0</version>
     </versions>
-    <lastUpdated>20261223175018</lastUpdated>
+    <lastUpdated>20261224112309</lastUpdated>
   </versioning>
 </metadata>
