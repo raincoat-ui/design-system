@@ -67,7 +67,6 @@ export const screens = {
       await person.open("/dialog");
       await person.tabTo(button);
       await person.press("Enter", { listen: 4000, did: `Enter, on “${button}”` });
-      await person.askForFocus();
     };
     for (const [button, title] of [
       ["Rename", "a dialog with a form"],
@@ -79,7 +78,7 @@ export const screens = {
       person.section(`Dialog: ${title}, with Tab`);
       for (let count = 0; count < 5; count++) await person.press("Tab");
       person.section(`Dialog: ${title}, read inside`);
-      await person.top();
+      await person.topOfDialog();
       await person.walk({ most: 14 });
       person.section(`Dialog: ${title}, Escape`);
       await person.press("Escape", { listen: 1500 });
@@ -96,7 +95,7 @@ export const screens = {
       );
     }
     await inside("Terms of use", "long content");
-    await person.top();
+    await person.topOfDialog();
     await person.walk({ most: 5 });
     await person.press("Escape", { listen: 1500 });
   },
@@ -131,7 +130,9 @@ export const screens = {
     );
     person.section("Tabs: manual activation");
     await person.tabTo("Note");
-    await person.press("ArrowRight", { listen: 1000 });
+    for (const key of ["ArrowRight", "ArrowLeft", "ArrowRight"]) {
+      await person.press(key, { listen: 2000 });
+    }
     await person.press("Space", { listen: 1500 });
   },
 
