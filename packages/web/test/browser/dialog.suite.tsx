@@ -351,7 +351,7 @@ function Row() {
 }
 
 /** A dialog whose body is much taller than the window. */
-function LongDialog() {
+function LongDialog({ labels = ["Decline", "Accept"] }: { labels?: [string, string] }) {
   return (
     <Dialog defaultOpen>
       <DialogContent closeLabel="Close">
@@ -366,9 +366,9 @@ function LongDialog() {
         </DialogBody>
         <DialogFooter>
           <DialogClose asChild>
-            <Button>Decline</Button>
+            <Button>{labels[0]}</Button>
           </DialogClose>
-          <Button variant="primary">Accept</Button>
+          <Button variant="primary">{labels[1]}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -858,6 +858,29 @@ export function describeDialog(environment: string) {
         // The header and the footer stayed in place.
         expect(rect(header).top).toBe(headerTop);
         expect(rect(footer).bottom).toBeCloseTo(rect(dialog).bottom - width, 0);
+      });
+
+      // A container measures its footer each time it scrolls, with each label on one line, which
+      // must not move it.
+      test("with a button's label on two lines, a dialog and its body can each be scrolled to the end, and stay there", async () => {
+        const stays = async (element: HTMLElement) => {
+          const end = element.scrollHeight - element.clientHeight;
+          expect(end).toBeGreaterThan(0);
+          element.scrollTop = end;
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          expect(element.scrollTop).toBeGreaterThan(end - 1);
+        };
+        await page.viewport(320, 640);
+        const accept = "Accept the terms of use, and the privacy policy";
+        await render(<LongDialog labels={["Decline", accept]} />);
+        const dialog = page.getByRole("dialog").element() as HTMLElement;
+        await expect.poll(() => section(dialog, "footer").hasAttribute("data-stacked")).toBe(true);
+        expect(dialog.getAttribute("data-scroll")).toBe("body");
+        await stays(section(dialog, "body"));
+
+        await page.viewport(320, 256);
+        await expect.poll(() => dialog.getAttribute("data-scroll")).toBe("whole");
+        await stays(dialog);
       });
 
       test("a body that scrolls and holds no control takes focus, so that the keyboard can scroll it", async () => {

@@ -144,10 +144,14 @@ function footerOverflows(footer: HTMLElement) {
   const buttons = [...footer.children];
   if (buttons.length < 2) return false;
   // Each button is laid out as wide as its content for a moment, and measured; nothing is drawn
-  // in between.
+  // in between. The footer keeps its height meanwhile: WebKit scrolls a container that gets shorter
+  // back to its new end at once, and does not return it when it is as tall as before.
+  const { minHeight } = footer.style;
+  footer.style.minHeight = `${footer.getBoundingClientRect().height}px`;
   footer.setAttribute("data-measuring", "");
   const widths = buttons.map((button) => button.getBoundingClientRect().width);
   footer.removeAttribute("data-measuring");
+  footer.style.minHeight = minHeight;
   const style = getComputedStyle(footer);
   const room = footer.clientWidth - px(style.paddingInlineStart) - px(style.paddingInlineEnd);
   const needed =

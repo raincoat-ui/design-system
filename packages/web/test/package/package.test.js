@@ -216,6 +216,8 @@ const NEUTRAL = new Set([
   // The stacking order of a modal surface and its scrim: shadcn/ui's, so that a dialog stacks
   // with an app's other overlays as shadcn/ui's do.
   "50",
+  // A toast stacks above them, so that its action can be used while a dialog is open.
+  "60",
   // A card: its media first in the flex order, as a block, with corners no less than square;
   // actions that wrap at the end edge, below the rest; and a link or button that takes its
   // title's look.
@@ -225,8 +227,14 @@ const NEUTRAL = new Set([
 ]);
 // The spinner turns once a second. That speed is not a token yet. Visually hidden text, such as
 // a hidden label, is drawn by a fixed rule. A placeholder is drawn opaque, which Firefox does not
-// do by default.
-const EXEMPT = new Set([".animate-rc-spin", ".sr-only", ".placeholder\\:opacity-100::placeholder"]);
+// do by default. In a Windows contrast theme the colors are the person's own: the line under the
+// selected tab takes the one for what is selected.
+const EXEMPT = new Set([
+  ".animate-rc-spin",
+  ".sr-only",
+  ".placeholder\\:opacity-100::placeholder",
+  ".forced-colors\\:data-\\[state\\=active\\]\\:after\\:bg-\\[color\\:Highlight\\][data-state=active]:after",
+]);
 
 /** The parts of a declaration's value that are neither a Raincoat token nor neutral. */
 function literals(value) {
