@@ -130,6 +130,9 @@ Raincoat in awesome-design-systems.
 
 ## Evidence on Hand
 
+- The first stable release, 1.0.0, published on 2026-12-24 to npm, the Maven repository, and the
+  Swift mirror, with provenance, and rebuilt from its commit byte for byte: the evidence for
+  milestone 5 in `docs/roadmap.md`.
 - The prereleases 0.1.0-next.0 to 0.1.0-next.7 on GitHub Releases, with provenance
   attestations and a bill of materials. From 0.1.0-next.1 on, each is on npm, the Maven
   repository, and the Swift mirror. 0.1.0-next.2 was published to npm through trusted
