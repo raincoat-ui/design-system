@@ -506,14 +506,13 @@ export function describeDialog(environment: string) {
           return button;
         };
 
-        /** How long after a dialog is on the page focus moves into it, in milliseconds. */
+        /** How long after a dialog is on the page focus is on something in it, in milliseconds. */
         const delay = async (dialog: ReactNode, opener: string) => {
           let shown = 0;
           let focused = 0;
           const onFocusIn = ({ target }: FocusEvent) => {
-            if ((target as Element).closest("[role=dialog], [role=alertdialog]")) {
-              focused ||= performance.now();
-            }
+            const dialog = (target as Element).closest("[role=dialog], [role=alertdialog]");
+            if (dialog && dialog !== target) focused ||= performance.now();
           };
           document.addEventListener("focusin", onFocusIn);
           await openThen(dialog, opener, () => {
@@ -530,10 +529,23 @@ export function describeDialog(environment: string) {
           ["Cancel", <DeleteAlert key="cancel" />, "Delete"],
         ])("a moment later in Safari, and at once elsewhere: %s", async (_what, dialog, opener) => {
           browser(SAFARI);
-          expect(await delay(dialog, opener)).toBeGreaterThanOrEqual(100);
+          expect(await delay(dialog, opener)).toBeGreaterThanOrEqual(250);
           await cleanup();
           browser(CHROME);
           expect(await delay(dialog, opener)).toBeLessThan(100);
+        });
+
+        // Safari does not hide what has focus. The button behind would stay in VoiceOver's reach.
+        test("is on the dialog itself until then", async () => {
+          browser(SAFARI);
+          let first: Element | null = null;
+          await openThen(<RenameDialog />, "Rename", () => {
+            setTimeout(() => {
+              first = document.activeElement;
+            }, 0);
+          });
+          await expect.element(page.getByRole("heading", { name: "Rename file" })).toHaveFocus();
+          expect(first).toBe(page.getByRole("dialog").element());
         });
 
         test("at once to a field on a touch screen, for its keyboard to come up", async () => {
@@ -541,12 +553,25 @@ export function describeDialog(environment: string) {
           expect(await delay(<RenameDialog focusField />, "Rename")).toBeLessThan(100);
         });
 
+        // In a window this short, the title scrolls with the rest.
+        test("without scrolling back a dialog that was scrolled by then", async () => {
+          browser(SAFARI);
+          await page.viewport(320, 256);
+          await render(<LongDialog />);
+          const dialog = page.getByRole("dialog").element();
+          await expect.poll(() => dialog.getAttribute("data-scroll")).toBe("whole");
+          dialog.scrollTop = 400;
+          expect(document.activeElement).toBe(dialog);
+          await expect.element(page.getByRole("heading", { name: "Terms of use" })).toHaveFocus();
+          expect(dialog.scrollTop).toBe(400);
+        });
+
         test("not when focus is in the dialog by then", async () => {
           browser(SAFARI);
           await openThen(<RenameDialog />, "Rename", () =>
             document.getElementById("name")?.focus(),
           );
-          await new Promise((later) => setTimeout(later, 300));
+          await new Promise((later) => setTimeout(later, 500));
           await expect.element(page.getByRole("textbox", { name: "Name" })).toHaveFocus();
         });
 
@@ -567,7 +592,7 @@ export function describeDialog(environment: string) {
           });
           added.observe(document.body, { childList: true });
           await page.getByRole("button", { name: "Open the report" }).click();
-          await new Promise((later) => setTimeout(later, 300));
+          await new Promise((later) => setTimeout(later, 500));
           expect(document.activeElement).toBe(openToast());
         });
 
@@ -578,7 +603,7 @@ export function describeDialog(environment: string) {
             setTimeout(() => document.body.dispatchEvent(key), 20);
           });
           await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
-          await new Promise((later) => setTimeout(later, 300));
+          await new Promise((later) => setTimeout(later, 500));
           await expect.element(opener).toHaveFocus();
         });
       });

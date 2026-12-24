@@ -352,11 +352,12 @@ type ModalFocus = {
 };
 
 /**
- * How long focus waits in Safari before it moves into a container that opens, in milliseconds.
- * When it moves as the container appears, VoiceOver mostly misses it: it does not say that
- * anything has opened, and stays on the control behind it. Heard with VoiceOver, 150 is enough.
+ * How long focus waits on a container that opens, in Safari, before it moves to a control in it, in
+ * milliseconds. When it moves there as the container appears, VoiceOver mostly misses it: it does
+ * not say that anything has opened, and stays on the control behind. Heard with VoiceOver, 300 is
+ * enough. With 150, it left out the name of a container that opens on a text field now and then.
  */
-const SAFARI_FOCUS_DELAY = 150;
+const SAFARI_FOCUS_DELAY = 300;
 
 /**
  * Whether VoiceOver may miss a focus that moves to this control as its container appears: in
@@ -428,15 +429,20 @@ function useModalFocus({
             : '[data-section="header"] [data-slot$="-title"]',
         );
       if (!target) return;
-      if (!isMissedAtOnce(target)) {
+      if (!element || !isMissedAtOnce(target)) {
         target.focus();
         return;
       }
+      // Off the control behind right away: Safari does not hide a control that has focus from
+      // VoiceOver, which could then still go to it.
+      element.focus({ preventScroll: true });
       setTimeout(() => {
-        // Unless the container is closing, or focus is in it by now, or in a toast over it.
-        const active = target.ownerDocument.activeElement;
-        const taken = element?.contains(active) || toasts?.contains(active);
-        if (element?.dataset.state === "open" && !taken) target.focus();
+        // Unless the container is closing, or focus has moved on since, in it or to a toast.
+        const waiting = element.ownerDocument.activeElement === element;
+        if (!waiting || element.dataset.state !== "open") return;
+        // What someone has scrolled by then stays in place.
+        const scrolled = element.scrollTop > 0 || (section(element, "body")?.scrollTop ?? 0) > 0;
+        target.focus({ preventScroll: scrolled });
       }, SAFARI_FOCUS_DELAY);
     },
     onCloseAutoFocus: (event: Event) => {
