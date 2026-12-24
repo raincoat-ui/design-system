@@ -575,7 +575,9 @@ export function describeDialog(environment: string) {
         await page.viewport(320, 256);
         document.documentElement.style.fontSize = "125%";
         const screen = await render(
-          <DeleteAlert labels={["Keep this address", "Delete this address for good"]} />,
+          <Page>
+            <DeleteAlert labels={["Keep this address", "Delete this address for good"]} />
+          </Page>,
         );
         const inView = (name: string) => {
           const button = rect(page.getByRole("button", { name, exact: true }).element());
@@ -584,7 +586,10 @@ export function describeDialog(environment: string) {
           // To within a pixel: a browser may scroll in whole pixels only.
           return button.top - ring >= dialog.top - 1 && button.bottom + ring <= dialog.bottom + 1;
         };
-        (screen.getByRole("button", { name: "Delete" }).element() as HTMLElement).focus();
+        // To the button that opens it with Tab: Firefox goes by how focus got there.
+        await userEvent.tab();
+        await userEvent.tab();
+        await expect.element(screen.getByRole("button", { name: "Delete" })).toHaveFocus();
         await userEvent.keyboard("{Enter}");
         const keep = page.getByRole("button", { name: "Keep this address" });
         await expect.element(keep).toHaveFocus();
