@@ -404,7 +404,6 @@ export function describeDialog(environment: string) {
       test("a dialog is a modal dialog named by its title and described by its description", async () => {
         const { dialog, element } = await open(<RenameDialog />);
         await expect.element(page.getByRole("dialog", { name: "Rename file" })).toBeVisible();
-        await expect.element(dialog).toHaveAttribute("aria-modal", "true");
         await expect.element(dialog).toHaveAccessibleDescription(PARAGRAPH);
         await expect.element(dialog).toHaveAttribute("data-size", "md");
         const title = page.getByRole("heading", { name: "Rename file", level: 2 }).element();
@@ -420,14 +419,12 @@ export function describeDialog(environment: string) {
       test("an alert dialog is an alert dialog named by its title", async () => {
         await open(<DeleteAlert />, "Delete", "alertdialog");
         const alert = page.getByRole("alertdialog", { name: "Delete this address?" });
-        await expect.element(alert).toHaveAttribute("aria-modal", "true");
         await expect.element(alert).toHaveAccessibleDescription("It is removed from your account.");
       });
 
       test("a sheet is a modal dialog named by its title, at the bottom unless told otherwise", async () => {
         const { dialog } = await open(<FilterSheet />, "Filters");
         await expect.element(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
-        await expect.element(dialog).toHaveAttribute("aria-modal", "true");
         await expect.element(dialog).toHaveAttribute("data-edge", "bottom");
       });
 
@@ -496,6 +493,25 @@ export function describeDialog(environment: string) {
           await userEvent.tab({ shift: true });
           expect(element.contains(document.activeElement)).toBe(true);
         }
+      });
+
+      // Safari's way to reach buttons and links with the keyboard.
+      test("Option+Tab goes round from the last control to the first, and back", async () => {
+        const { element } = await open(<RenameDialog closeLabel="Close" />);
+        const controls = [...element.querySelectorAll<HTMLElement>("button, input")];
+        const first = controls.at(0);
+        const last = controls.at(-1);
+        expect(first).not.toBe(last);
+        last?.focus();
+        await userEvent.keyboard("{Alt>}{Tab}{/Alt}");
+        expect(document.activeElement).toBe(first);
+        await userEvent.keyboard("{Shift>}{Alt>}{Tab}{/Alt}{/Shift}");
+        expect(document.activeElement).toBe(last);
+        // Also for a button that cannot be used at the end.
+        (last as HTMLButtonElement).disabled = true;
+        controls.at(-2)?.focus();
+        await userEvent.keyboard("{Alt>}{Tab}{/Alt}");
+        expect(document.activeElement).toBe(first);
       });
 
       test("returns to the control that opened a dialog without a trigger", async () => {
@@ -704,6 +720,23 @@ export function describeDialog(environment: string) {
           expect(onOpenChange.mock.calls).toEqual([[true]]);
           // Focus has not been lost to the page behind.
           await expect.element(button("Archive")).toHaveFocus();
+        });
+
+        // VoiceOver in Safari is silent about what is outside an element with aria-modal, and every
+        // screen reader about what aria-hidden hides.
+        test("nothing keeps a screen reader from announcing the toast", async () => {
+          await render(
+            <ToastPage>
+              <ReportDialog sheet={sheet} />
+            </ToastPage>,
+          );
+          await button("Open the report").click();
+          await button("Archive").click();
+          await expect.poll(openToast).not.toBeNull();
+          const announcer = document.querySelector('[data-slot="toast-announcer"]');
+          await expect.poll(() => announcer?.textContent).not.toBe("");
+          expect(announcer?.closest('[aria-hidden="true"], [inert]')).toBeNull();
+          expect(document.querySelector("[aria-modal]")).toBeNull();
         });
 
         test("F8 moves focus to the toast, and F8, or Tab past its ends, moves it back", async () => {

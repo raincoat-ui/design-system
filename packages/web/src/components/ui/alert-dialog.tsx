@@ -105,7 +105,6 @@ function AlertDialogContent({
       <AlertDialogPrimitive.Content
         ref={contentRef}
         data-slot="alert-dialog-content"
-        aria-modal="true"
         className={cn(containerClasses, centeredClasses, "max-w-(--rc-dialog-width-sm)", className)}
         {...focus.props}
         data-scroll={layout.scroll}

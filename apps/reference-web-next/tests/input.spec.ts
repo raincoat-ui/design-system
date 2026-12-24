@@ -31,7 +31,7 @@ test.describe("before any JavaScript runs", () => {
     await page.goto("/input");
     await expect(email(page)).toHaveAccessibleDescription("We send the newsletter here.");
     await expect(email(page)).toHaveAttribute("required", "");
-    await expect(email(page)).not.toHaveAttribute("aria-invalid");
+    await expect(email(page)).toHaveAttribute("aria-invalid", "false");
     await expect(page.getByRole("textbox", { name: "Company" })).toBeDisabled();
     await expect(page.getByRole("textbox", { name: "Account number" })).not.toBeEditable();
     // A hidden label is still the name.
@@ -52,7 +52,7 @@ test.describe("before any JavaScript runs", () => {
     await email(page).fill("ana@example.com");
     await page.getByRole("button", { name: "Subscribe" }).click();
     await expect(subscribed(page)).toHaveText("Subscribed: ana@example.com");
-    await expect(email(page)).not.toHaveAttribute("aria-invalid");
+    await expect(email(page)).toHaveAttribute("aria-invalid", "false");
   });
 });
 

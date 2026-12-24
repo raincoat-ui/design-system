@@ -16,16 +16,11 @@ async function accessibilityTree(page: Page) {
   await cdp.detach();
   return nodes
     .filter((node) => !node.ignored)
-    .map((node) => {
-      const property = (name: string) =>
-        (node.properties ?? []).find((each) => each.name === name)?.value.value;
-      return {
-        role: String(node.role?.value),
-        name: String(node.name?.value ?? ""),
-        description: String(node.description?.value ?? ""),
-        modal: property("modal") as boolean | undefined,
-      };
-    });
+    .map((node) => ({
+      role: String(node.role?.value),
+      name: String(node.name?.value ?? ""),
+      description: String(node.description?.value ?? ""),
+    }));
 }
 
 /** Waits until the open dialog has finished coming in. */
@@ -62,8 +57,9 @@ test("each is a modal dialog or alert dialog named by its title, and the page be
     await expect(page.getByRole(role, { name })).toBeVisible();
     const tree = await accessibilityTree(page);
     const dialog = tree.find((node) => node.role === role);
-    expect(dialog, trigger).toMatchObject({ name, description, modal: true });
-    // Nothing on the page behind is given to assistive technology.
+    expect(dialog, trigger).toMatchObject({ name, description });
+    // Modal in what it does: nothing on the page behind is given to assistive technology. It does
+    // not say so with aria-modal, which would keep VoiceOver in Safari silent about a toast.
     expect(
       tree.some((node) => node.name === "Files"),
       trigger,

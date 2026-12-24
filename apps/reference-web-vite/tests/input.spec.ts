@@ -92,7 +92,7 @@ test("submitting checks the form, moves focus to the first field in error, and e
   const email = page.getByRole("textbox", { name: "Email" });
   // No error is shown before the form is submitted, even while someone types.
   await email.fill("ana");
-  await expect(email).not.toHaveAttribute("aria-invalid");
+  await expect(email).toHaveAttribute("aria-invalid", "false");
 
   await send(page).click();
   await expect(name).toBeFocused();
@@ -107,12 +107,12 @@ test("submitting checks the form, moves focus to the first field in error, and e
 
   // From now on each field is checked as it changes.
   await name.fill("Ana Lima");
-  await expect(name).not.toHaveAttribute("aria-invalid");
+  await expect(name).toHaveAttribute("aria-invalid", "false");
   await expect(email).toHaveAttribute("aria-invalid", "true");
   await send(page).click();
   await expect(email).toBeFocused();
   await email.fill("ana@example.com");
-  await expect(email).not.toHaveAttribute("aria-invalid");
+  await expect(email).toHaveAttribute("aria-invalid", "false");
   await expect(email).toHaveAccessibleDescription("We send the receipt here.");
 
   // Enter in a one-line field sends the form.
@@ -136,7 +136,7 @@ test("Enter that commits an input method's composition does not send the form", 
 
   // The form was not submitted: no error is shown, and the value is what the input method wrote.
   await expect(name).toHaveValue("đ");
-  await expect(name).not.toHaveAttribute("aria-invalid");
+  await expect(name).toHaveAttribute("aria-invalid", "false");
   await expect(sent(page)).toHaveText("Sent: Nothing yet");
 });
 

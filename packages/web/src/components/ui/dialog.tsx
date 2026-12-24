@@ -9,6 +9,9 @@
 // This file also holds what the three modal surfaces share: the scrim, the container, the
 // header, body, and footer, and the behaviour of focus and scrolling. The AlertDialog
 // (alert-dialog.tsx) and the Sheet (sheet.tsx) are built from these parts.
+//
+// None of the three has aria-modal. The page behind is hidden without it, and with it VoiceOver in
+// Safari is silent about everything outside the container, the announcement of a toast included.
 import { Dialog as DialogPrimitive } from "radix-ui";
 import * as React from "react";
 import { DIALOG_SIZE_DEFAULT, type DialogSize, type HeadingLevel } from "../../generated/specs.js";
@@ -189,6 +192,28 @@ function measure(content: HTMLElement): ModalLayout {
     underFooter: scrolls && body.scrollTop + body.clientHeight < body.scrollHeight - 0.5,
     bodyFocusable: scrolls && body.querySelector(TABBABLE) === null,
   };
+}
+
+/**
+ * Turns Option+Tab round at the ends of a container, as Radix does Tab. In Safari it is how a
+ * keyboard reaches buttons and links, unless a setting is changed, and Radix leaves it alone:
+ * focus then stays on the last control, or goes to the browser's own.
+ */
+function turnRound(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.key !== "Tab" || !event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.defaultPrevented) return;
+  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>(TABBABLE)].filter(
+    (control) =>
+      !control.matches(":disabled") &&
+      control.getClientRects().length > 0 &&
+      getComputedStyle(control).visibility !== "hidden",
+  );
+  const [from, to] = event.shiftKey
+    ? [controls.at(0), controls.at(-1)]
+    : [controls.at(-1), controls.at(0)];
+  if (!from || !to || event.target !== from) return;
+  event.preventDefault();
+  to.focus();
 }
 
 /**
@@ -412,6 +437,7 @@ function useModalFocus({
     onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
       inputIs(true);
       onKeyDown?.(event);
+      turnRound(event);
       // Radix gives Escape only to the layer opened last. A toast shown while the container is
       // open, as from an action in it, is opened after it: Radix gives the toast an Escape
       // pressed in the container, and the toast lets it go on (see toast.tsx). So the container
@@ -726,7 +752,6 @@ function DialogContent({
         ref={contentRef}
         data-slot="dialog-content"
         data-size={size}
-        aria-modal="true"
         className={cn(containerClasses, centeredClasses, DIALOG_WIDTHS[size], className)}
         {...focus.props}
         data-scroll={layout.scroll}

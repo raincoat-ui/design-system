@@ -210,8 +210,9 @@ on its action closed the dialog, and the dialog took back the focus that F8 gave
 ([issue 97](https://github.com/raincoat-ui/design-system/issues/97)). The accessibility audit found it.
 What was decided holds on the web too, and for the keyboard:
 
-| Aspect | Decision                                                                                                                                          |
-| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F8     | Moves focus from the open dialog to the toast, and back to where it was in the dialog                                                             |
-| Tab    | Past the toast's last button, or back past the toast, goes to where focus was in the dialog. The page behind stays out of reach                   |
-| Closed | When the toast closes while focus is in it, by its action, its close button, or Escape, focus goes back to where it was in the dialog, still open |
+| Aspect    | Decision                                                                                                                                                                                            |
+| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F8        | Moves focus from the open dialog to the toast, and back to where it was in the dialog                                                                                                               |
+| Tab       | Past the toast's last button, or back past the toast, goes to where focus was in the dialog. The page behind stays out of reach                                                                     |
+| Closed    | When the toast closes while focus is in it, by its action, its close button, or Escape, focus goes back to where it was in the dialog, still open                                                   |
+| Announced | As without a dialog. A dialog or sheet has no `aria-modal`, which would keep VoiceOver in Safari silent about everything outside it. The page behind is hidden from assistive technology without it |

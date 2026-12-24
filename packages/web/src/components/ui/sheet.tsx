@@ -183,7 +183,6 @@ function SheetContent({
         ref={contentRef}
         data-slot="sheet-content"
         data-edge={placed}
-        aria-modal="true"
         className={cn(containerClasses, EDGES[placed], reducedMotion, className)}
         // A bottom sheet keeps its content above the system's home indicator, where there is one.
         style={
