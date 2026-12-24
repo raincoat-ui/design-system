@@ -209,7 +209,7 @@ every published version. It needs Java 21 and the Android SDK. On Linux the Swif
 the GitHub release matches too, from 0.1.0-next.7 on. The archives before that one hold the same
 files, but also the time they were packed.
 
-Last done on 2026-12-23, for 0.1.0-next.7: the npm and Maven files, the Swift archive, the Swift
+Last done on 2026-12-24, for 1.0.0: the npm and Maven files, the Swift archive, the Swift
 mirror, and the bill of materials all matched.
 
 ### Rolling back

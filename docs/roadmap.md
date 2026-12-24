@@ -376,10 +376,28 @@ Also done:
   virtual machines, simulators, and emulators. It found 15 faults, four of high severity: three
   about a toast that could not be heard or reached, and one about VoiceOver in Safari, which mostly
   did not say that a dialog had opened. Thirteen are fixed, those four among them
-  ([pull request 107](https://github.com/raincoat-ui/design-system/pull/107)). Two of low
-  severity are left: one on iOS ([issue 112](https://github.com/raincoat-ui/design-system/issues/112)),
-  and one in Safari, about tabs that are not selected as focus reaches them
+  ([pull request 107](https://github.com/raincoat-ui/design-system/pull/107)). Two are left,
+  and neither stops anyone from finishing a task: one of low severity on iOS
+  ([issue 112](https://github.com/raincoat-ui/design-system/issues/112)), and one of medium
+  severity in tabs, where VoiceOver in Safari sometimes does not say where a key moved focus
   ([issue 114](https://github.com/raincoat-ui/design-system/issues/114)).
 
 Not done, and still worth doing: **an audit by a person, on real devices.** The
 [protocol](maintaining/accessibility-audit.md) says what to try and how to record it.
+
+M5 is complete. How each exit criterion was met:
+
+- **Published with provenance on every registry.**
+  [1.0.0](https://github.com/raincoat-ui/design-system/releases/tag/v1.0.0) was published on
+  2026-12-24 to npm, the Maven repository, and the Swift mirror. The npm packages carry npm's
+  provenance. The Maven files, the Swift archive, and the bill of materials are attested, and the
+  mirror holds exactly what is in that archive. The release was then rebuilt from its commit on
+  another machine, and all of it matched, byte for byte.
+  [Its release run](https://github.com/raincoat-ui/design-system/actions/runs/51568504415) installed
+  it from each registry, and the reference apps passed their tests on it: web, Android, and iOS, in
+  both themes.
+- **Documentation is live** at <https://raincoat-ui.github.io/design-system/>, and describes 1.0.
+- **The deprecation policy is in force.** `pnpm deprecations:check` compares with 1.0.0 now, and
+  the rules for stable versions apply. This was tried on a copy: it refused to let a token or a
+  property go that had not been deprecated first, in a major release too, and it refused a
+  deprecation outside a minor or major release.
