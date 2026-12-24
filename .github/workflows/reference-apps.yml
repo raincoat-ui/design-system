@@ -165,15 +165,22 @@ jobs:
       # failed the next test twice.
       #
       # Before the first test, XCTest gives iOS a minute to load what the tests drive the app with.
-      # On a busy machine that has been too short. Then no test has run, and all of them start over,
-      # once. A run in which a test has begun is never started over.
+      # On a busy machine that has been too short. xcodebuild has also stopped there without a word,
+      # and held the job for two hours. The first test usually begins within three minutes, so after
+      # 15 it is not going to. In both cases no test has run, and all of them start over, once. A run
+      # in which a test has begun is never started over.
       - name: Run the UI tests on the simulator
         env:
           SIMULATOR: ${{ steps.simulator.outputs.udid }}
+          FIRST_TEST_WITHIN: 900
         run: |
-          set -o pipefail
+          stuck=no
           run_tests() {
+            local shown tests seconds=0 result=0
             rm -rf build/reference-ios/results.xcresult
+            : > build/ui-tests.log
+            tail -f build/ui-tests.log &
+            shown=$!
             xcodebuild test-without-building \
               -project apps/reference-ios/ReferenceApp.xcodeproj \
               -scheme ReferenceApp \
@@ -184,11 +191,25 @@ jobs:
               -default-test-execution-time-allowance 600 \
               -maximum-test-execution-time-allowance 600 \
               -retry-tests-on-failure \
-              -test-iterations 2 | tee build/ui-tests.log
+              -test-iterations 2 > build/ui-tests.log &
+            tests=$!
+            while kill -0 "$tests" 2> /dev/null; do
+              if [ "$seconds" -ge "$FIRST_TEST_WITHIN" ] && ! grep -q "^Test Case " build/ui-tests.log; then
+                echo "No test has begun after $seconds seconds."
+                stuck=yes
+                kill -9 "$tests" || true
+              fi
+              sleep 5
+              seconds=$((seconds + 5))
+            done
+            wait "$tests" || result=$?
+            sleep 2
+            kill "$shown"
+            return "$result"
           }
           if run_tests; then exit 0; fi
           if grep -q "^Test Case " build/ui-tests.log; then exit 1; fi
-          if ! grep -q "Timed out while loading Accessibility" build/ui-tests.log; then exit 1; fi
+          if [ "$stuck" = no ] && ! grep -q "Timed out while loading Accessibility" build/ui-tests.log; then exit 1; fi
           echo "iOS was not ready for the tests. No test has run, so all of them start over."
           run_tests
       # xcodebuild has reported success without having run every test.
