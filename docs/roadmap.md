@@ -376,9 +376,9 @@ Also done:
   virtual machines, simulators, and emulators. It found 15 faults, four of high severity: three
   about a toast that could not be heard or reached, and one about VoiceOver in Safari, which mostly
   did not say that a dialog had opened. Thirteen are fixed, those four among them
-  ([pull request 107](https://github.com/raincoat-ui/design-system/pull/107)). Two are left: a minor
-  one on iOS ([issue 112](https://github.com/raincoat-ui/design-system/issues/112)), and one of medium
-  severity about tabs that are not selected as focus reaches them, in Safari
+  ([pull request 107](https://github.com/raincoat-ui/design-system/pull/107)). Two of low
+  severity are left: one on iOS ([issue 112](https://github.com/raincoat-ui/design-system/issues/112)),
+  and one in Safari, about tabs that are not selected as focus reaches them
   ([issue 114](https://github.com/raincoat-ui/design-system/issues/114)).
 
 Not done, and still worth doing: **an audit by a person, on real devices.** The
