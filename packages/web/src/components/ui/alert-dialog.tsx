@@ -94,8 +94,7 @@ function AlertDialogContent({
     onFocus,
     onKeyDown,
     onPointerDown,
-    // Radix puts the first focus on Cancel.
-    focusTitle: false,
+    focusCancel: true,
   });
   const layout = useModalLayout(focus.element, focus.byKeyboard);
   const contentRef = useBothRefs(ref, focus.attach);

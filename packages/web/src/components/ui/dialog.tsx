@@ -347,12 +347,27 @@ type ModalFocus = {
   onFocus?: React.FocusEventHandler<HTMLDivElement>;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   onPointerDown?: React.PointerEventHandler<HTMLDivElement>;
-  /**
-   * Whether focus starts on the title or on `initialFocus`. An alert dialog leaves the first
-   * focus to Radix, which puts it on Cancel.
-   */
-  focusTitle: boolean;
+  /** Whether focus starts on Cancel, as in an alert dialog, in place of the title. */
+  focusCancel?: boolean;
 };
+
+/**
+ * How long focus waits in Safari before it moves into a container that opens, in milliseconds.
+ * When it moves as the container appears, VoiceOver mostly misses it: it does not say that
+ * anything has opened, and stays on the control behind it. Heard with VoiceOver, 150 is enough.
+ */
+const SAFARI_FOCUS_DELAY = 150;
+
+/**
+ * Whether VoiceOver may miss a focus that moves to this control as its container appears: in
+ * Safari, and in the browsers built on its engine. A text field on a touch screen gets focus at
+ * once all the same, because the on-screen keyboard comes up only for a focus that a touch moves.
+ */
+function isMissedAtOnce(target: HTMLElement) {
+  // Every browser says AppleWebKit. Chromium, and jsdom, stay at version 537.
+  if (!/AppleWebKit\/(?!537\.)/.test(navigator.userAgent)) return false;
+  return navigator.maxTouchPoints === 0 || !target.matches("input, textarea, [contenteditable]");
+}
 
 /**
  * Where focus goes as a container opens and closes, whether focus in it came from the keyboard,
@@ -367,15 +382,15 @@ function useModalFocus({
   onFocus,
   onKeyDown,
   onPointerDown,
-  focusTitle,
+  focusCancel = false,
 }: ModalFocus) {
   const setOpen = React.useContext(ModalOpenContext);
   const toasts = React.useContext(ToastRegionContext);
   const [element, setElement] = React.useState<HTMLDivElement | null>(null);
   // The element that had focus when the container opened. Read as the container's element is
-  // attached, before Radix moves focus into it.
+  // attached, before focus moves into it.
   const opener = React.useRef<HTMLElement | null>(null);
-  // Whether a key was pressed since a pointer last was. Radix moves focus into the container by
+  // Whether a key was pressed since a pointer last was. Focus moves into the container by
   // script, which some browsers do not count as keyboard focus, so the container's own buttons
   // draw their focus ring for it themselves.
   const [keyboard, setKeyboard] = React.useState(false);
@@ -403,12 +418,26 @@ function useModalFocus({
   const props = {
     onOpenAutoFocus: (event: Event) => {
       onOpenAutoFocus?.(event);
-      if (event.defaultPrevented || !focusTitle) return;
+      if (event.defaultPrevented) return;
       event.preventDefault();
       const target =
         initialFocus?.current ??
-        element?.querySelector<HTMLElement>('[data-section="header"] [data-slot$="-title"]');
-      target?.focus();
+        element?.querySelector<HTMLElement>(
+          focusCancel
+            ? '[data-slot="alert-dialog-cancel"]'
+            : '[data-section="header"] [data-slot$="-title"]',
+        );
+      if (!target) return;
+      if (!isMissedAtOnce(target)) {
+        target.focus();
+        return;
+      }
+      setTimeout(() => {
+        // Unless the container is closing, or focus is in it by now, or in a toast over it.
+        const active = target.ownerDocument.activeElement;
+        const taken = element?.contains(active) || toasts?.contains(active);
+        if (element?.dataset.state === "open" && !taken) target.focus();
+      }, SAFARI_FOCUS_DELAY);
     },
     onCloseAutoFocus: (event: Event) => {
       onCloseAutoFocus?.(event);
@@ -429,9 +458,8 @@ function useModalFocus({
     },
     onFocus: (event: React.FocusEvent<HTMLDivElement>) => {
       onFocus?.(event);
-      // Radix puts focus on Cancel as an alert dialog opens, and on the first control after the
-      // last, without scrolling there. In a window that is short, or zoomed in on, that control
-      // can be out of view.
+      // Radix moves focus round, from the last control to the first, without scrolling there. In a
+      // window that is short, or zoomed in on, that control can be out of view.
       revealFocus(event.currentTarget, byKeyboard);
     },
     onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -741,7 +769,6 @@ function DialogContent({
     onFocus,
     onKeyDown,
     onPointerDown,
-    focusTitle: true,
   });
   const layout = useModalLayout(focus.element, focus.byKeyboard);
   const contentRef = useBothRefs(ref, focus.attach);

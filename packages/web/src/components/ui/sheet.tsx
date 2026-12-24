@@ -170,7 +170,6 @@ function SheetContent({
     onFocus,
     onKeyDown,
     onPointerDown,
-    focusTitle: true,
   });
   const layout = useModalLayout(focus.element, focus.byKeyboard);
   const narrow = useNarrowWindow(focus.element, edge === "end");

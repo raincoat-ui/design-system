@@ -11,7 +11,7 @@ import axe from "axe-core";
 import { type ReactNode, useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, inject, test, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { cleanup, render } from "vitest-browser-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -477,6 +477,112 @@ export function describeDialog(environment: string) {
         await expect.element(page.getByRole("textbox", { name: "Name" })).toHaveFocus();
       });
 
+      // VoiceOver in Safari mostly misses a focus that moves as the dialog appears: it says nothing
+      // of the dialog, and stays on the control behind it.
+      describe("moves in", () => {
+        const SAFARI =
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+        const CHROME =
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+        const browser = (userAgent: string, touch = false) => {
+          vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+          vi.spyOn(navigator, "maxTouchPoints", "get").mockReturnValue(touch ? 5 : 0);
+        };
+        afterEach(() => {
+          vi.restoreAllMocks();
+        });
+
+        /** Opens a dialog, and does something as soon as it is on the page. */
+        const openThen = async (dialog: ReactNode, opener: string, then: () => void) => {
+          const screen = await render(<Page>{dialog}</Page>);
+          const added = new MutationObserver(() => {
+            if (!document.querySelector("[role=dialog], [role=alertdialog]")) return;
+            added.disconnect();
+            then();
+          });
+          added.observe(document.body, { childList: true });
+          const button = screen.getByRole("button", { name: opener });
+          await button.click();
+          return button;
+        };
+
+        /** How long after a dialog is on the page focus moves into it, in milliseconds. */
+        const delay = async (dialog: ReactNode, opener: string) => {
+          let shown = 0;
+          let focused = 0;
+          const onFocusIn = ({ target }: FocusEvent) => {
+            if ((target as Element).closest("[role=dialog], [role=alertdialog]")) {
+              focused ||= performance.now();
+            }
+          };
+          document.addEventListener("focusin", onFocusIn);
+          await openThen(dialog, opener, () => {
+            shown = performance.now();
+          });
+          await expect.poll(() => focused && shown).not.toBe(0);
+          document.removeEventListener("focusin", onFocusIn);
+          return focused - shown;
+        };
+
+        test.each([
+          ["the title", <RenameDialog key="title" />, "Rename"],
+          ["a field", <RenameDialog key="field" focusField />, "Rename"],
+          ["Cancel", <DeleteAlert key="cancel" />, "Delete"],
+        ])("a moment later in Safari, and at once elsewhere: %s", async (_what, dialog, opener) => {
+          browser(SAFARI);
+          expect(await delay(dialog, opener)).toBeGreaterThanOrEqual(100);
+          await cleanup();
+          browser(CHROME);
+          expect(await delay(dialog, opener)).toBeLessThan(100);
+        });
+
+        test("at once to a field on a touch screen, for its keyboard to come up", async () => {
+          browser(SAFARI, true);
+          expect(await delay(<RenameDialog focusField />, "Rename")).toBeLessThan(100);
+        });
+
+        test("not when focus is in the dialog by then", async () => {
+          browser(SAFARI);
+          await openThen(<RenameDialog />, "Rename", () =>
+            document.getElementById("name")?.focus(),
+          );
+          await new Promise((later) => setTimeout(later, 300));
+          await expect.element(page.getByRole("textbox", { name: "Name" })).toHaveFocus();
+        });
+
+        test("not when F8 has moved it to a toast by then", async () => {
+          browser(SAFARI);
+          await render(
+            <ToastPage>
+              <ReportDialog />
+            </ToastPage>,
+          );
+          await page.getByRole("button", { name: "Mark all read" }).click();
+          await expect.poll(openToast).not.toBeNull();
+          const added = new MutationObserver(() => {
+            if (!document.querySelector("[role=dialog]")) return;
+            added.disconnect();
+            const key = new KeyboardEvent("keydown", { key: "F8", bubbles: true });
+            setTimeout(() => document.body.dispatchEvent(key), 20);
+          });
+          added.observe(document.body, { childList: true });
+          await page.getByRole("button", { name: "Open the report" }).click();
+          await new Promise((later) => setTimeout(later, 300));
+          expect(document.activeElement).toBe(openToast());
+        });
+
+        test("not when the dialog is closed by then", async () => {
+          browser(SAFARI);
+          const opener = await openThen(<RenameDialog />, "Rename", () => {
+            const key = new KeyboardEvent("keydown", { key: "Escape", bubbles: true });
+            setTimeout(() => document.body.dispatchEvent(key), 20);
+          });
+          await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+          await new Promise((later) => setTimeout(later, 300));
+          await expect.element(opener).toHaveFocus();
+        });
+      });
+
       test("stays inside while Tab and Shift+Tab move it", async () => {
         const { element } = await open(<RenameDialog closeLabel="Close" footer={false} />);
         const reached = new Set<string>();
@@ -768,6 +874,32 @@ export function describeDialog(environment: string) {
 
           await userEvent.keyboard("{F8}");
           await userEvent.tab({ shift: true });
+          await expect.element(button("Archive")).toHaveFocus();
+          expect(openToast()).not.toBeNull();
+        });
+
+        // How a keyboard reaches buttons in Safari, unless a setting is changed.
+        test("Option+Tab goes through the toast's buttons before it goes back", async () => {
+          await render(
+            <ToastPage>
+              <ReportDialog sheet={sheet} />
+            </ToastPage>,
+          );
+          await button("Open the report").click();
+          await button("Archive").click();
+          await expect.poll(openToast).not.toBeNull();
+          await userEvent.keyboard("{F8}");
+          for (const name of ["Undo", "Dismiss", "Archive"]) {
+            await userEvent.keyboard("{Alt>}{Tab}{/Alt}");
+            await expect.element(button(name)).toHaveFocus();
+          }
+
+          await userEvent.keyboard("{F8}");
+          await userEvent.keyboard("{Alt>}{Tab}{/Alt}");
+          await expect.element(button("Undo")).toHaveFocus();
+          await userEvent.keyboard("{Shift>}{Alt>}{Tab}{/Alt}{/Shift}");
+          expect(document.activeElement).toBe(openToast());
+          await userEvent.keyboard("{Shift>}{Alt>}{Tab}{/Alt}{/Shift}");
           await expect.element(button("Archive")).toHaveFocus();
           expect(openToast()).not.toBeNull();
         });

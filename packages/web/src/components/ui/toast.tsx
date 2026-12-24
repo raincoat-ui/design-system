@@ -20,6 +20,11 @@ const TOAST_DURATION = 6000;
 const MODALS =
   '[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"]';
 
+/** What Tab stops at in the open toast: the toast, and its buttons. */
+const STOPS = ["", " button"]
+  .map((inside) => `[data-slot="toast"][data-state="open"]${inside}`)
+  .join(", ");
+
 /** The one action a toast can offer. */
 type ToastAction = {
   /** One or two words, such as "Undo" or "View". */
@@ -419,9 +424,15 @@ function ToastProvider({ label, bottomInset = 0, children }: ToastProviderProps)
     const onKeyDown = (event: KeyboardEvent) => {
       // Radix has moved focus within the toasts by now, and prevented the key, unless there was
       // nowhere to go.
-      if (event.key !== "Tab" || event.defaultPrevented || !inModal(returnFocusTo.current)) return;
+      if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+      if (!inModal(returnFocusTo.current)) return;
       event.preventDefault();
-      returnFocus();
+      // It leaves Option+Tab alone, by which a keyboard reaches buttons in Safari.
+      const stops = event.altKey ? [...region.querySelectorAll<HTMLElement>(STOPS)] : [];
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      const next = stops[at + (event.shiftKey ? -1 : 1)];
+      if (next) next.focus();
+      else returnFocus();
     };
     region.addEventListener("focusin", onFocusIn);
     region.addEventListener("keydown", onKeyDown);
