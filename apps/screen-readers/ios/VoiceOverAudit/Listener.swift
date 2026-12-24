@@ -57,13 +57,23 @@ final class Listener {
     // MARK: Doing
 
     /// Opens a screen of the app with VoiceOver already on, as a person has it.
+    ///
+    /// On a simulator VoiceOver sometimes does not come up: it says nothing, and cannot be moved. Then it
+    /// is turned off and on again.
     func open(_ screen: String, _ arguments: [String] = []) throws {
-        app.terminate()
-        if !voiceOver.isEnabled { try voiceOver.enable() }
-        app.launchArguments = ["-screen", screen] + arguments
-        app.launch()
-        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 60))
-        step("open “\(screen)”", listen(for: 4))
+        for attempt in 1...3 {
+            app.terminate()
+            if !voiceOver.isEnabled { try voiceOver.enable() }
+            app.launchArguments = ["-screen", screen] + arguments
+            app.launch()
+            XCTAssertTrue(app.wait(for: .runningForeground, timeout: 60))
+            let heard = listen(for: 4)
+            step("open “\(screen)”", heard)
+            if attempt == 3 || heard.contains(where: { !$0.isEmpty }) { return }
+            note("VoiceOver did not come up, and is turned off and on again")
+            try? voiceOver.disable()
+            RunLoop.current.run(until: Date(timeIntervalSinceNow: 5))
+        }
     }
 
     func close() throws {
@@ -145,11 +155,19 @@ final class Listener {
         return heard
     }
 
-    /// Item by item to the one whose words start with these.
+    /// Item by item to the one whose words start with these: on to the end, and then from the top.
     @discardableResult
     func to(_ name: String, most: Int = 60) throws -> [String] {
-        for _ in 0..<most {
-            if let now = try next(), now.hasPrefix(name) { return [now] }
+        for fromTheTop in [false, true] {
+            if fromTheTop { try toTheTop() }
+            var before = last
+            var same = 0
+            for _ in 0..<most where same < 2 {
+                let now = try next()
+                if let now, now.hasPrefix(name) { return [now] }
+                same = now == before ? same + 1 : 0
+                before = now
+            }
         }
         throw Lost(name: name)
     }

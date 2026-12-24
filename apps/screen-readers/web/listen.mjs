@@ -93,15 +93,22 @@ const person = {
   wait,
   section: record.section,
   /** Does something, and writes down what is said, also what is said up to `listen` ms later. */
-  async step(did, action, { listen = 0, note } = {}) {
+  async step(did, action, { listen = 0, note, key } = {}) {
     await heard();
+    if (key) await page.run("window.__keys.splice(0).length");
     await action();
     if (listen > 0) await reader.capture(() => wait(listen), FULL);
-    return record.step({ did, heard: await heard(), focus: await page.focus(), note });
+    const missed = key && !(await page.run("window.__keys.splice(0).length > 0"));
+    return record.step({
+      did,
+      heard: await heard(),
+      focus: await page.focus(),
+      note: missed ? "the page did not get this key" : note,
+    });
   },
   press(key, options = {}) {
     const real = readerName === "voiceover" ? key.replace(/^(Shift\+)?Tab$/, "Alt+$1Tab") : key;
-    return this.step(options.did ?? key, () => reader.press(real, FULL), options);
+    return this.step(options.did ?? key, () => reader.press(real, FULL), { ...options, key });
   },
   type(text, options) {
     return this.step(`type “${text}”`, () => reader.type(text, { capture: false }), {
@@ -125,6 +132,13 @@ const person = {
   previous: () => person.step("previous", () => reader.previous(FULL)),
   /** Activates what the screen reader is on. */
   act: (options) => person.step("activate", () => reader.act(FULL), options),
+  /** What the screen reader says of what has the keyboard, for when it kept quiet about it. */
+  async askForFocus() {
+    if (readerName !== "voiceover") return;
+    await person.step("ask what has the keyboard", () =>
+      reader.perform(keys.describeItemWithKeyboardFocus, FULL),
+    );
+  },
   listen: (seconds) =>
     person.step(`listen for ${seconds} s`, () => reader.capture(() => wait(seconds * 1000), FULL)),
   ask: (code) => page.run(code),
@@ -196,11 +210,29 @@ const person = {
   async open(path) {
     await page.go(path);
     await wait(1500);
+    if (readerName === "voiceover") await intoThePage();
     await heard();
     // The keyboard starts at the top of the page, not in the browser's own controls.
     await page.run("document.body.tabIndex = -1, document.body.focus(), document.body.blur(), 0");
   },
 };
+
+/**
+ * VoiceOver back into the page, when it is on the window around it: a new page can leave it there.
+ * Every screen starts with its main part.
+ */
+async function intoThePage() {
+  await heard();
+  await reader.perform(keys.moveToAreaTop ?? keys.moveToFirst, FULL);
+  let words = (await heard()).join(" ");
+  if (/\bmain\b/.test(words)) return;
+  for (let count = 0; count < 10 && !/web content/.test(words); count++) {
+    await reader.next(FULL);
+    words = (await heard()).join(" ");
+  }
+  await reader.interact(FULL);
+  record.step({ did: "back into the page, which VoiceOver had left", heard: await heard() });
+}
 
 /** Brings the browser's window to the front, where the keys go. */
 async function toFront() {

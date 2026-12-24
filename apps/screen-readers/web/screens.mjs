@@ -66,7 +66,8 @@ export const screens = {
       person.section(`Dialog: ${title}`);
       await person.open("/dialog");
       await person.tabTo(button);
-      await person.press("Enter", { listen: 2500, did: `Enter, on “${button}”` });
+      await person.press("Enter", { listen: 4000, did: `Enter, on “${button}”` });
+      await person.askForFocus();
     };
     for (const [button, title] of [
       ["Rename", "a dialog with a form"],
@@ -165,6 +166,7 @@ export const screens = {
     await person.press("Enter", { listen: 2500, did: "Enter, on “Edit address”" });
     await person.tabTo("Save draft");
     await person.press("Enter", { listen: 3500, did: "Enter, on “Save draft”" });
+    person.note("the toasts now", await person.ask(TOASTS));
     // Without F8, as on a touch screen: whether the reading cursor gets from the dialog to it.
     await person.walk({ most: 6 });
     await person.press("F8", { listen: 1500 });

@@ -25,6 +25,9 @@ function agent() {
     const role = element.getAttribute("role") ?? element.tagName.toLowerCase();
     return `${role} ${JSON.stringify(text.trim().split("\n")[0].slice(0, 60))}`;
   };
+  // Which keys reached the page: a screen reader, or the browser around the page, can have them.
+  window.__keys = [];
+  addEventListener("keydown", (event) => window.__keys.push(event.key), true);
   const listen = async () => {
     for (;;) {
       let task;

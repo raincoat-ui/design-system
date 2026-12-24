@@ -52,7 +52,8 @@ jobs:
     name: ${{ matrix.reader }}, ${{ matrix.browser }}
     needs: web-app
     runs-on: ${{ matrix.machine }}
-    timeout-minutes: 60
+    # VoiceOver also says what can be done with each item, and takes an hour and more for it all.
+    timeout-minutes: 100
     permissions:
       contents: read
     strategy:
