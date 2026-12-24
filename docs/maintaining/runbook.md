@@ -148,7 +148,9 @@ and can take longer; on 2026-11-16 it took two. Until then the registry answers 
 so the install job waits for up to half an hour. Do not run the `release` workflow again during
 that wait: it cannot yet see that npm has the version, and would try to publish it again.
 
-To leave prerelease mode for a stable release, run `pnpm changeset pre exit` before step 1.
+Before a stable release, do the [accessibility audit](accessibility-audit.md), or do it again for each
+component whose behavior changed since the last one. To go back to prereleases, run
+`pnpm changeset pre enter next` before step 1, and `pnpm changeset pre exit` to leave them again.
 
 Nothing published is ever changed. Each publishing step skips what is already there, so **a
 release that stopped halfway is finished by running the `release` workflow by hand** (Actions,
@@ -236,8 +238,9 @@ release and after changing either script.
 
 Rehearsed on 2026-12-22, from 0.1.0-next.5 back to 0.1.0-next.4: the rollback took 5 seconds, new
 apps got 0.1.0-next.4, an app that named 0.1.0-next.5 still installed it with the warning, and one
-with a lockfile kept what it had. The parts that no rehearsal reaches are npmjs.com's own login and
-one-time password, and the change to the notes on GitHub, which was only printed.
+with a lockfile kept what it had. Rehearsed again on 2026-12-24, before 1.0, from 0.1.0-next.7
+back to 0.1.0-next.6, with the same outcome. The parts that no rehearsal reaches are npmjs.com's own
+login and one-time password, and the change to the notes on GitHub, which was only printed.
 
 Never delete a tag, a version directory under `maven/`, or a tag in the Swift mirror: builds
 that already resolved them would break.
