@@ -59,7 +59,8 @@ final class Listener {
     /// Opens a screen of the app with VoiceOver already on, as a person has it.
     ///
     /// On a simulator VoiceOver sometimes does not come up: it says nothing, and cannot be moved. Then it
-    /// is turned off and on again.
+    /// is turned off and on again. On a slow Mac it can take a while before it speaks, and turned off by
+    /// then, it has to start over. So it gets half a minute first.
     func open(_ screen: String, _ arguments: [String] = []) throws {
         for attempt in 1...3 {
             app.terminate()
@@ -67,7 +68,8 @@ final class Listener {
             app.launchArguments = ["-screen", screen] + arguments
             app.launch()
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 60))
-            let heard = listen(for: 4)
+            var heard: [String] = []
+            for _ in 1...8 where !heard.contains(where: { !$0.isEmpty }) { heard += listen(for: 4) }
             step("open “\(screen)”", heard)
             if attempt == 3 || heard.contains(where: { !$0.isEmpty }) { return }
             note("VoiceOver did not come up, and is turned off and on again")
