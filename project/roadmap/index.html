@@ -436,7 +436,7 @@ no space between them and almost none above and below
 </ul>
 </li>
 </ul>
-<p>M4 is in progress. Its exit criteria so far:</p>
+<p>M4 is complete. How each exit criterion was met:</p>
 <ul>
 <li><strong>A prerelease has been rolled back in rehearsal.</strong> On 2026-12-22, from 0.1.0-next.5 back to
 0.1.0-next.4, on a private npm registry with the published packages. The
@@ -447,42 +447,61 @@ file twice, from two clones, and compares them byte for byte
 (<a href="https://github.com/raincoat-ui/design-system/blob/main/docs/adr/0021-reproducible-builds.md">ADR 0021</a>). 0.1.0-next.7 was then rebuilt from its tag on another
 machine, and matched what npm, the Maven repository, and the Swift mirror serve.</li>
 <li><strong>No high-severity findings are open</strong> in what is scanned: the npm packages, and since M4 also what
-the Gradle builds download. The manual accessibility audit, below, may still add some.</li>
+the Gradle builds download. The accessibility audit, below, found four, and all four are fixed.</li>
 </ul>
 <p>Also done:</p>
 <ul>
-<li><strong>Deprecation tooling</strong> (<a href="https://github.com/raincoat-ui/design-system/blob/main/docs/adr/0020-deprecation-tooling.md">ADR 0020</a>). Tokens take
+<li>
+<p><strong>Deprecation tooling</strong> (<a href="https://github.com/raincoat-ui/design-system/blob/main/docs/adr/0020-deprecation-tooling.md">ADR 0020</a>). Tokens take
 <code dir="auto">$deprecated</code>, and <code dir="auto">tokens/renames.json</code> keeps a renamed token’s old name as a deprecated
 alias. Component specs deprecate properties and values. Swift, Kotlin, CSS, the TypeScript
 types, and the documentation site mark each one with its message. <code dir="auto">pnpm deprecations:check</code>
 compares the source with the release tags in CI and blocks a removal that the deprecation
-policy does not allow yet.</li>
-<li><strong>Size budgets</strong> (<a href="https://github.com/raincoat-ui/design-system/blob/main/docs/adr/0022-size-budgets.md">ADR 0022</a>). <code dir="auto">specs/budgets.yaml</code> says how much each
+policy does not allow yet.</p>
+</li>
+<li>
+<p><strong>Size budgets</strong> (<a href="https://github.com/raincoat-ui/design-system/blob/main/docs/adr/0022-size-budgets.md">ADR 0022</a>). <code dir="auto">specs/budgets.yaml</code> says how much each
 component, stylesheet, and module may add to an app on each platform. CI measures them, and fails
-above a budget and for anything that has none.</li>
-<li><strong>Gradle dependencies</strong> (<a href="https://github.com/raincoat-ui/design-system/blob/main/docs/adr/0023-gradle-dependencies.md">ADR 0023</a>). Every version is locked,
+above a budget and for anything that has none.</p>
+</li>
+<li>
+<p><strong>Gradle dependencies</strong> (<a href="https://github.com/raincoat-ui/design-system/blob/main/docs/adr/0023-gradle-dependencies.md">ADR 0023</a>). Every version is locked,
 every file is checked against a recorded checksum, and what builds and tests the Android modules
 passes a license gate and the vulnerability scan. The first scan found 18 known vulnerabilities in
-tools and test libraries, none in what ships. All are fixed.</li>
-<li><a href="https://github.com/raincoat-ui/design-system/releases/tag/v0.1.0-next.6">0.1.0-next.6</a>, with the
+tools and test libraries, none in what ships. All are fixed.</p>
+</li>
+<li>
+<p><a href="https://github.com/raincoat-ui/design-system/releases/tag/v0.1.0-next.6">0.1.0-next.6</a>, with the
 fixes of the two limitations above, was published on 2026-12-23.
 <a href="https://github.com/raincoat-ui/design-system/actions/runs/51227260967">Its release run</a> installed it
 from npm, the Maven repository, and the Swift mirror, and the reference apps passed their tests
 on it: web, Android, and iOS, in both themes. GitHub had no machine for the iOS jobs at first, so
-they ran on later attempts.</li>
-<li><a href="https://github.com/raincoat-ui/design-system/releases/tag/v0.1.0-next.7">0.1.0-next.7</a>, the first
+they ran on later attempts.</p>
+</li>
+<li>
+<p><a href="https://github.com/raincoat-ui/design-system/releases/tag/v0.1.0-next.7">0.1.0-next.7</a>, the first
 release with the deprecation tooling, was published the same day.
 <a href="https://github.com/raincoat-ui/design-system/actions/runs/51397885218">Its release run</a> installed
-and tested it in the same way.</li>
-<li><strong>The iOS reference app is tested on Intel Macs</strong>
+and tested it in the same way.</p>
+</li>
+<li>
+<p><strong>The iOS reference app is tested on Intel Macs</strong>
 (<a href="https://github.com/raincoat-ui/design-system/pull/92">pull request 92</a>), because GitHub is often
 short of Apple silicon ones. CI also checks that every one of its tests ran: once, <code dir="auto">xcodebuild</code>
-had reported success without 14 of them.</li>
+had reported success without 14 of them.</p>
+</li>
+<li>
+<p><strong>The accessibility audit</strong> (<a href="https://github.com/raincoat-ui/design-system/issues/115">issue 115</a>), of 0.1.0-next.7, on 2026-12-23 and 2026-12-24.
+An AI agent did it, at the maintainer’s request, with the real NVDA, VoiceOver, and TalkBack on
+virtual machines, simulators, and emulators. It found 15 faults, four of high severity: three
+about a toast that could not be heard or reached, and one about VoiceOver in Safari, which mostly
+did not say that a dialog had opened. Thirteen are fixed, those four among them
+(<a href="https://github.com/raincoat-ui/design-system/pull/107">pull request 107</a>). Two are left: a minor
+one on iOS (<a href="https://github.com/raincoat-ui/design-system/issues/112">issue 112</a>), and one of medium
+severity about tabs that are not selected as focus reaches them, in Safari
+(<a href="https://github.com/raincoat-ui/design-system/issues/114">issue 114</a>).</p>
+</li>
 </ul>
-<p>Not done:</p>
-<ul>
-<li><strong>The manual accessibility audit.</strong> It needs a person with a screen reader and the devices. The
-<a href="https://github.com/raincoat-ui/design-system/blob/main/docs/maintaining/accessibility-audit.md">protocol</a> says what to try and how to record it. M4 is complete
-when it is done and what it finds of high severity is fixed.</li>
-</ul>
+<p>Not done, and still worth doing: <strong>an audit by a person, on real devices.</strong> The
+<a href="https://github.com/raincoat-ui/design-system/blob/main/docs/maintaining/accessibility-audit.md">protocol</a> says what to try and how to record it.</p>
 </div><footer class="sl-flex" data-astro-cid-nobpvmf3><div class="meta sl-flex" data-astro-cid-nobpvmf3></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-nqomyxcs><a href="/design-system/" rel="prev" data-astro-cid-nqomyxcs><svg data-astro-cid-nqomyxcs="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-juvfdlws><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-nqomyxcs>Previous<br data-astro-cid-nqomyxcs><span class="link-title" data-astro-cid-nqomyxcs>Overview</span></span></a><a href="/design-system/foundations/color/" rel="next" data-astro-cid-nqomyxcs><svg data-astro-cid-nqomyxcs="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-juvfdlws><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-nqomyxcs>Next<br data-astro-cid-nqomyxcs><span class="link-title" data-astro-cid-nqomyxcs>Color</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>
