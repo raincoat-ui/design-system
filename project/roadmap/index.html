@@ -496,12 +496,30 @@ An AI agent did it, at the maintainer’s request, with the real NVDA, VoiceOver
 virtual machines, simulators, and emulators. It found 15 faults, four of high severity: three
 about a toast that could not be heard or reached, and one about VoiceOver in Safari, which mostly
 did not say that a dialog had opened. Thirteen are fixed, those four among them
-(<a href="https://github.com/raincoat-ui/design-system/pull/107">pull request 107</a>). Two of low
-severity are left: one on iOS (<a href="https://github.com/raincoat-ui/design-system/issues/112">issue 112</a>),
-and one in Safari, about tabs that are not selected as focus reaches them
+(<a href="https://github.com/raincoat-ui/design-system/pull/107">pull request 107</a>). Two are left,
+and neither stops anyone from finishing a task: one of low severity on iOS
+(<a href="https://github.com/raincoat-ui/design-system/issues/112">issue 112</a>), and one of medium
+severity in tabs, where VoiceOver in Safari sometimes does not say where a key moved focus
 (<a href="https://github.com/raincoat-ui/design-system/issues/114">issue 114</a>).</p>
 </li>
 </ul>
 <p>Not done, and still worth doing: <strong>an audit by a person, on real devices.</strong> The
 <a href="https://github.com/raincoat-ui/design-system/blob/main/docs/maintaining/accessibility-audit.md">protocol</a> says what to try and how to record it.</p>
+<p>M5 is complete. How each exit criterion was met:</p>
+<ul>
+<li><strong>Published with provenance on every registry.</strong>
+<a href="https://github.com/raincoat-ui/design-system/releases/tag/v1.0.0">1.0.0</a> was published on
+2026-12-24 to npm, the Maven repository, and the Swift mirror. The npm packages carry npm’s
+provenance. The Maven files, the Swift archive, and the bill of materials are attested, and the
+mirror holds exactly what is in that archive. The release was then rebuilt from its commit on
+another machine, and all of it matched, byte for byte.
+<a href="https://github.com/raincoat-ui/design-system/actions/runs/51568504415">Its release run</a> installed
+it from each registry, and the reference apps passed their tests on it: web, Android, and iOS, in
+both themes.</li>
+<li><strong>Documentation is live</strong> at <a href="https://raincoat-ui.github.io/design-system/">https://raincoat-ui.github.io/design-system/</a>, and describes 1.0.</li>
+<li><strong>The deprecation policy is in force.</strong> <code dir="auto">pnpm deprecations:check</code> compares with 1.0.0 now, and
+the rules for stable versions apply. This was tried on a copy: it refused to let a token or a
+property go that had not been deprecated first, in a major release too, and it refused a
+deprecation outside a minor or major release.</li>
+</ul>
 </div><footer class="sl-flex" data-astro-cid-nobpvmf3><div class="meta sl-flex" data-astro-cid-nobpvmf3></div><div class="pagination-links print:hidden" dir="ltr" data-astro-cid-nqomyxcs><a href="/design-system/" rel="prev" data-astro-cid-nqomyxcs><svg data-astro-cid-nqomyxcs="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-juvfdlws><path d="M17 11H9.41l3.3-3.29a1.004 1.004 0 1 0-1.42-1.42l-5 5a1 1 0 0 0-.21.33 1 1 0 0 0 0 .76 1 1 0 0 0 .21.33l5 5a1.002 1.002 0 0 0 1.639-.325 1 1 0 0 0-.219-1.095L9.41 13H17a1 1 0 0 0 0-2Z"/></svg><span data-astro-cid-nqomyxcs>Previous<br data-astro-cid-nqomyxcs><span class="link-title" data-astro-cid-nqomyxcs>Overview</span></span></a><a href="/design-system/foundations/color/" rel="next" data-astro-cid-nqomyxcs><svg data-astro-cid-nqomyxcs="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1.5rem;" data-astro-cid-juvfdlws><path d="M17.92 11.62a1.001 1.001 0 0 0-.21-.33l-5-5a1.003 1.003 0 1 0-1.42 1.42l3.3 3.29H7a1 1 0 0 0 0 2h7.59l-3.3 3.29a1.002 1.002 0 0 0 .325 1.639 1 1 0 0 0 1.095-.219l5-5a1 1 0 0 0 .21-.33 1 1 0 0 0 0-.76Z"/></svg><span data-astro-cid-nqomyxcs>Next<br data-astro-cid-nqomyxcs><span class="link-title" data-astro-cid-nqomyxcs>Color</span></span></a></div></footer></div></div></main></div></div></div></div></body></html>
