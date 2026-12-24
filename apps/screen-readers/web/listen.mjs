@@ -301,8 +301,24 @@ async function toFront() {
   throw new Error("The browser did not come to the front");
 }
 
+/**
+ * Turns the screen reader on. A machine that has only just been set up can be too slow to answer the
+ * driver, which gives up after a few seconds.
+ */
+async function start() {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await reader.start({ capture: true });
+    } catch (error) {
+      if (attempt === 5) throw error;
+      console.log(`The screen reader did not start (try ${attempt}): ${error.message}`);
+      await wait(20_000);
+    }
+  }
+}
+
 let failed = 0;
-await reader.start({ capture: true });
+await start();
 try {
   const [program, ...options] = browsers[browserName](`${page.url}/`);
   const opened = page.opened();
