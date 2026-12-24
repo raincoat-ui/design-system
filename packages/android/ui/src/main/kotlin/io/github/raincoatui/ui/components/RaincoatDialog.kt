@@ -73,10 +73,13 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -526,7 +529,16 @@ private fun ModalPanel(
         var headerHeight by remember { mutableIntStateOf(0) }
         var footerHeight by remember { mutableIntStateOf(0) }
         val bodyLine = with(density) { (look.description.size * look.description.lineHeight).sp.toPx() }
-        val bodySpace = with(density) { (look.halfGap + if (actions != null) look.halfGap else look.padding).dp.roundToPx() }
+        // The header and the body share the gap between them. The touch target of a close button is
+        // taller than the title's line, and the header takes as much of the gap as it needs: over
+        // the body, a touch would scroll the body.
+        val titleLine = with(density) { (look.title.size * look.title.lineHeight).sp.toDp() }
+        val besideTarget = (LocalViewConfiguration.current.minimumTouchTargetSize.height - titleLine) / 2
+        val spaceBelowHeader =
+            if (heading.closeLabel == null) look.halfGap.dp else besideTarget.coerceIn(look.halfGap.dp, look.gap.dp)
+        val spaceAboveBody = look.gap.dp - spaceBelowHeader
+        val spaceBelowBody = (if (actions != null) look.halfGap else look.padding).dp
+        val bodySpace = with(density) { (spaceAboveBody + spaceBelowBody).roundToPx() }
         val available = if (constraints.hasBoundedHeight) constraints.maxHeight else Int.MAX_VALUE
         val scrolling = DialogScrolling.of(available, headerHeight, footerHeight, bodyLine, bodySpace, content != null)
         val bodyScroll = rememberScrollState()
@@ -538,6 +550,7 @@ private fun ModalPanel(
                 isLast = content == null && actions == null,
                 divider = divider,
                 onClose = onClose,
+                spaceBelow = spaceBelowHeader,
                 modifier = Modifier.onSizeChanged { headerHeight = it.height },
             )
         }
@@ -557,6 +570,7 @@ private fun ModalPanel(
                 if (content != null) {
                     DialogBody(
                         look = look,
+                        spaceAbove = spaceAboveBody,
                         isLast = actions == null,
                         content = content,
                         modifier = Modifier.weight(1f, fill = false).verticalScroll(bodyScroll),
@@ -566,7 +580,7 @@ private fun ModalPanel(
             }
             DialogScrolling.Whole -> Column(Modifier.verticalScroll(wholeScroll)) {
                 header(false)
-                if (content != null) DialogBody(look, isLast = actions == null, content = content)
+                if (content != null) DialogBody(look, spaceAboveBody, isLast = actions == null, content = content)
                 footer(false)
             }
         }
@@ -621,6 +635,7 @@ private fun DialogHeader(
     isLast: Boolean,
     divider: Boolean,
     onClose: () -> Unit,
+    spaceBelow: Dp,
     modifier: Modifier,
 ) {
     Row(
@@ -631,7 +646,7 @@ private fun DialogHeader(
                 start = look.padding.dp,
                 end = look.padding.dp,
                 top = look.padding.dp,
-                bottom = (if (isLast) look.padding else look.halfGap).dp,
+                bottom = if (isLast) look.padding.dp else spaceBelow,
             ),
         horizontalArrangement = Arrangement.spacedBy(look.gap.dp),
         verticalAlignment = Alignment.Top,
@@ -670,6 +685,7 @@ private fun Modifier.inLineWith(title: TokenTextStyle): Modifier {
 @Composable
 private fun DialogBody(
     look: DialogAppearance,
+    spaceAbove: Dp,
     isLast: Boolean,
     content: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -680,7 +696,7 @@ private fun DialogBody(
             .padding(
                 start = look.padding.dp,
                 end = look.padding.dp,
-                top = look.halfGap.dp,
+                top = spaceAbove,
                 bottom = (if (isLast) look.padding else look.halfGap).dp,
             ),
     ) {

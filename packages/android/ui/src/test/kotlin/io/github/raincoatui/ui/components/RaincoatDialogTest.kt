@@ -1,5 +1,7 @@
 package io.github.raincoatui.ui.components
 
+import android.view.View
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +25,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -63,6 +66,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /**
@@ -245,6 +249,38 @@ class RaincoatDialogTest(themeId: String) {
     fun `at twice the font size, the close button is still centered on the title`() {
         RuntimeEnvironment.setFontScale(2f)
         assertCloseButtonCenteredOnTheTitle(LayoutDirection.Ltr)
+    }
+
+    @Test
+    fun `the body does not cover the touch target of the close button`() {
+        lateinit var view: View
+        var requests = 0
+        show {
+            RaincoatDialog(
+                open = true,
+                onDismissRequest = { requests++ },
+                title = "Terms of use",
+                titleLevel = 2,
+                closeLabel = "Close",
+            ) {
+                view = LocalView.current
+                RaincoatText(paragraph)
+            }
+        }
+        val manager = RuntimeEnvironment.getApplication().getSystemService(AccessibilityManager::class.java)
+        shadowOf(manager).setEnabled(true)
+        val close = compose.onNodeWithContentDescription("Close")
+        val target = close.fetchSemanticsNode().touchBoundsInRoot
+        // What an accessibility service is given leaves out what other parts cover.
+        val given = compose.runOnIdle {
+            val node = view.accessibilityNodeProvider.createAccessibilityNodeInfo(close.fetchSemanticsNode().id)
+            android.graphics.Rect().also { requireNotNull(node).getBoundsInScreen(it) }
+        }
+        assertClose("the height a service is given", target.height, given.height().toFloat())
+        assertClose("the width a service is given", target.width, given.width().toFloat())
+        // A finger on the target's last pixel, below the header.
+        close.performTouchInput { click(Offset(centerX, centerY + target.height / 2 - 1)) }
+        assertEquals("a tap at the bottom of the target closes", 1, requests)
     }
 
     // Closing

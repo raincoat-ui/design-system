@@ -72,11 +72,9 @@ const toastClasses = [
 // The parts of a toast are floats, because only floats give the action both of its places without
 // measuring anything: beside the message, before the close button, while they all fit on one line,
 // and otherwise under both, at the end edge. A float goes as high as it fits, and then as far to
-// its side as it can. Browsers that do not know the logical sides yet get the physical ones.
-const floatStart =
-  "float-start not-supports-[float:inline-start]:float-left not-supports-[float:inline-start]:rtl:float-right";
-const floatEnd =
-  "float-end not-supports-[float:inline-end]:float-right not-supports-[float:inline-end]:rtl:float-left";
+// its side as it can. The sides are physical ones, because not every browser knows the logical.
+const floatStart = "float-left rtl:float-right";
+const floatEnd = "float-right rtl:float-left";
 
 // The close button comes last for the keyboard and for assistive technology, so an empty float
 // keeps its place at the end of the first line. That place is as large as the button: a small

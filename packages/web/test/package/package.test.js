@@ -222,9 +222,8 @@ const NEUTRAL = new Set([
   // actions that wrap at the end edge, below the rest; and a link or button that takes its
   // title's look.
   ...["9999", "block", "max(", "wrap", "flex-end", "inherit"],
-  // A toast: fixed to the bottom of the window; its parts are floats, by their logical sides or,
-  // in a browser without those, by their physical ones.
-  ...["fixed", "flow-root", "inline-start", "inline-end", "left", "right"],
+  // A toast: fixed to the bottom of the window; its parts are floats.
+  ...["fixed", "flow-root", "left", "right"],
   // No last line of one word.
   "pretty",
   // The space inside the icon of a dialog's close button, beside the cross drawn in it: 4.5 of
