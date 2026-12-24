@@ -630,7 +630,6 @@ export function describeToast(environment: string) {
         expect(pixels(style.paddingBottom)).toBe(number("toast.padding-block", density));
         expect(pixels(style.paddingInlineStart)).toBe(number("toast.padding-inline", density));
         expect(pixels(style.paddingInlineEnd)).toBe(number("toast.padding-inline", density));
-        expect(pixels(style.columnGap)).toBe(number("toast.gap", density));
         expect(pixels(style.borderTopWidth)).toBe(number("toast.border.width"));
         expect(pixels(style.borderTopLeftRadius)).toBe(number("toast.radius"));
         expect(pixels(style.maxWidth)).toBe(number("toast.max-width"));
@@ -663,8 +662,9 @@ export function describeToast(environment: string) {
         const line = rect(message);
         expect(line.top + line.height / 2).toBeCloseTo(action.top + action.height / 2, 0);
         // In left-to-right, the action follows the message, and the close button comes last.
-        expect(line.right).toBeLessThanOrEqual(action.left);
-        expect(action.right).toBeLessThanOrEqual(close.left);
+        expect(action.left - line.right).toBeCloseTo(number("toast.gap", density), 0);
+        expect(close.left - action.right).toBeCloseTo(number("toast.gap", density), 0);
+        expect(close.top).toBeCloseTo(action.top, 1);
       });
     });
 
@@ -724,13 +724,111 @@ export function describeToast(environment: string) {
         expect(box.width).toBeCloseTo(number("toast.max-width"), 0);
         expect(message.height).toBeGreaterThan(1.5 * lineHeight);
         expect(part(toast, "toast-message").scrollWidth).toBeLessThanOrEqual(message.width);
-        // The action is below the message, at the end of the message's column; the close button
-        // stays at the end of the first line.
-        expect(action.top).toBeGreaterThanOrEqual(message.bottom);
-        expect(action.right).toBeCloseTo(message.right, 0);
+        // The close button stays at the end of the first line, and the action is below the message,
+        // at the end edge, so that its label ends under the cross.
+        const gap = number("toast.gap");
+        expect(close.left - message.right).toBeCloseTo(gap, 0);
         expect(close.top).toBeLessThan(message.top + lineHeight);
-        expect(close.left).toBeGreaterThan(message.right);
+        expect(action.top - message.bottom).toBeCloseTo(gap, 0);
+        expect(action.right).toBeCloseTo(close.right, 0);
+        const edge = number("toast.border.width") + number("toast.padding-inline");
+        expect(box.right - action.right).toBeCloseTo(edge, 0);
+        // The space under the action is the toast's padding.
+        const below = number("toast.border.width") + number("toast.padding-block");
+        expect(box.bottom - action.bottom).toBeCloseTo(below, 0);
       });
+
+      test("in right-to-left, an action below the message is at the left edge", async () => {
+        await render(<Stage dir="rtl" />);
+        const toast = await showAndWait({ ...WITH_UNDO(), message: LONG_MESSAGE });
+        const message = rect(part(toast, "toast-message"));
+        const action = rect(part(toast, "toast-action"));
+        const close = rect(part(toast, "toast-close"));
+        expect(action.top).toBeGreaterThanOrEqual(message.bottom);
+        expect(action.left).toBeCloseTo(close.left, 0);
+        expect(message.left - close.right).toBeCloseTo(number("toast.gap"), 0);
+      });
+
+      test("a message that fits on a line, but not beside the action, keeps the action off the close button", async () => {
+        const screen = await render(
+          <div data-testid="holder" data-theme="light">
+            <Toast {...WITH_UNDO()} />
+          </div>,
+        );
+        const holder = screen.getByTestId("holder").element() as HTMLElement;
+        const toast = part(screen.container, "toast");
+        const message = part(toast, "toast-message");
+        const natural = rect(message).width;
+        // As wide as the message, the close button, and a part of the action.
+        const around = rect(toast).width - rect(part(toast, "toast-content")).width;
+        const beside = number("button.height.sm") + number("toast.gap");
+        holder.style.width = `${Math.ceil(natural + beside + around) + 8}px`;
+        const action = rect(part(toast, "toast-action"));
+        const close = rect(part(toast, "toast-close"));
+        expect(rect(message).width).toBeCloseTo(natural, 0);
+        expect(action.top - close.bottom).toBeCloseTo(number("toast.gap"), 0);
+        expect(action.right).toBeCloseTo(close.right, 0);
+      });
+
+      test("in a wider toast, the message starts at the start and the action at the end", async () => {
+        const screen = await render(
+          <div data-theme="light" style={{ width: 480 }}>
+            <Toast {...WITH_UNDO()} style={{ width: "100%" }} />
+          </div>,
+        );
+        const toast = part(screen.container, "toast");
+        const content = rect(part(toast, "toast-content"));
+        const action = rect(part(toast, "toast-action"));
+        const close = rect(part(toast, "toast-close"));
+        expect(rect(part(toast, "toast-message")).left).toBeCloseTo(content.left, 0);
+        expect(close.right).toBeCloseTo(content.right, 0);
+        expect(close.left - action.right).toBeCloseTo(number("toast.gap"), 0);
+        expect(action.left).toBeGreaterThan(content.left + content.width / 2);
+      });
+
+      // The buttons do not grow as much as the text, so at each size another part is the tallest.
+      test.each([1.1, 1.25, 1.5, 2, 3])(
+        "at %s times the text size, an action that does not fit goes to the end edge, below the rest",
+        async (scale) => {
+          document.documentElement.style.fontSize = `${scale * 100}%`;
+          try {
+            const screen = await render(
+              <div data-testid="holder" data-theme="light">
+                <Toast {...WITH_UNDO()} />
+                <Toast {...WITH_UNDO()} message={LONG_MESSAGE} />
+              </div>,
+            );
+            const holder = screen.getByTestId("holder").element() as HTMLElement;
+            const [short, long] = [...holder.children] as [HTMLElement, HTMLElement];
+            const gap = number("toast.gap");
+            /** Checks that nothing overlaps, and says whether the action is below the rest. */
+            const below = (toast: HTMLElement) => {
+              const message = rect(part(toast, "toast-message"));
+              const action = rect(part(toast, "toast-action"));
+              const close = rect(part(toast, "toast-close"));
+              const where = `at ${holder.style.width}`;
+              expect(close.left - message.right, where).toBeGreaterThanOrEqual(gap - 1);
+              if (action.top <= message.top) {
+                expect(close.left - action.right, where).toBeCloseTo(gap, 0);
+                return false;
+              }
+              expect(action.right, where).toBeCloseTo(close.right, 0);
+              const above = Math.max(message.bottom, close.bottom);
+              expect(action.top - above, where).toBeCloseTo(gap, 0);
+              return true;
+            };
+            const found: boolean[] = [];
+            for (let width = 220; width <= 480; width += 10) {
+              holder.style.width = `${width}px`;
+              found.push(below(short));
+              expect(below(long)).toBe(true);
+            }
+            expect(found[0]).toBe(true);
+          } finally {
+            document.documentElement.style.fontSize = "";
+          }
+        },
+      );
 
       test("in right-to-left, the action and the close button are on the left", async () => {
         await render(<Stage dir="rtl" />);

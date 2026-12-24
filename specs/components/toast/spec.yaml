@@ -3,7 +3,7 @@
 # Proposed and accepted in rfcs/0008-toast.md.
 id: toast
 name: Toast
-specVersion: 1.0.0
+specVersion: 1.0.1
 rfc: 8
 group: Feedback
 summary: A short message near the bottom of the screen that says something has happened.
@@ -65,15 +65,16 @@ anatomy:
       - button.height.sm
   action:
     description: >-
-      One Button, ghost and small. It sits after the message, and moves below it, at the end,
-      when the two do not fit on one line.
+      One Button, ghost and small. It sits after the message, before the close button. When they
+      do not all fit on one line, it moves below the message and the close button, to the end
+      edge, so that its label ends under the cross.
     tokens:
       - button.ghost.*
       - button.height.sm
   close-button:
     description: >-
       An icon-only ghost Button, small, at the end of the first line. Its cross is drawn by the
-      component at the Button's icon size, in the Button's color.
+      component at the Button's icon size, in the Button's color, with the stroke of its spinner.
     tokens:
       - button.ghost.*
       - button.icon-size.sm
@@ -129,8 +130,8 @@ internationalization:
     The action and close button sit at the end edge, on the left. The toast is centered, so its
     position does not change.
   long-text: >-
-    The message wraps and the toast grows taller. When the message and the action do not fit on
-    one line, the action moves below the message, at the end. Nothing is truncated.
+    The message wraps and the toast grows taller. When the message and the buttons do not fit on
+    one line, the action moves below the message, to the end edge. Nothing is truncated.
   scripts: Line height 1.5 clears stacked Vietnamese diacritics. CJK text uses system fonts.
   timing: >-
     A translated message can take longer to read. The pause on hover and focus covers that; a

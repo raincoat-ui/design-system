@@ -210,6 +210,43 @@ class RaincoatDialogTest(themeId: String) {
         )
     }
 
+    /** Shows a dialog with a close button, and checks that the button is in line with the title. */
+    private fun assertCloseButtonCenteredOnTheTitle(direction: LayoutDirection) {
+        show(direction = direction) {
+            RaincoatDialog(open = true, onDismissRequest = {}, title = "Filters", titleLevel = 2, closeLabel = "Close")
+        }
+        val title = compose.onNodeWithText("Filters").bounds()
+        assertClose("the middle, $direction", title.center.y, compose.onNodeWithContentDescription("Close").bounds().center.y)
+        // The button around the cross does not make the header taller than the title.
+        val padding = DialogAppearance.of(tokens()).padding.toFloat()
+        assertClose("the height, $direction", 2 * padding + title.height, panel("Filters").bounds().height)
+    }
+
+    @Test
+    fun `the close button is centered on the title, and its cross ends where the content does`() {
+        val set = tokens()
+        val icon = set.button.iconSize.sm
+        // From the end of the button to the end of the cross in it.
+        val cross = (set.button.height.sm - icon) / 2 + icon * CloseCross.INSET
+        val outside = (DialogAppearance.of(set).padding - cross).toFloat()
+        for (direction in LayoutDirection.entries) {
+            assertCloseButtonCenteredOnTheTitle(direction)
+            val panel = panel("Filters").bounds()
+            val close = compose.onNodeWithContentDescription("Close").bounds()
+            if (direction == LayoutDirection.Ltr) {
+                assertClose("the end", panel.right - outside, close.right)
+            } else {
+                assertClose("the end in right-to-left", panel.left + outside, close.left)
+            }
+        }
+    }
+
+    @Test
+    fun `at twice the font size, the close button is still centered on the title`() {
+        RuntimeEnvironment.setFontScale(2f)
+        assertCloseButtonCenteredOnTheTitle(LayoutDirection.Ltr)
+    }
+
     // Closing
 
     @Test

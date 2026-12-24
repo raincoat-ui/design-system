@@ -85,13 +85,9 @@
             let toast = tokens.toast
             let shape = RoundedRectangle(cornerRadius: toast.radius, style: .continuous)
 
-            HStack(alignment: .top, spacing: toast.gap) {
-                // The message and the action share a line while they fit. When they do not, the
-                // action moves below the message, at the end.
-                MessageAndAction(spacing: toast.gap) {
-                    messageText
-                    actionButton
-                }
+            ToastLayout(spacing: toast.gap, hasAction: action != nil) {
+                messageText
+                actionButton
                 closeButton
             }
             // The outline is drawn inside the padding, so the content keeps its distance from it.
@@ -160,23 +156,11 @@
             }
         }
 
-        /// A small icon-only ghost Button, with a cross drawn here rather than taken from an icon
-        /// set.
         @ViewBuilder private var closeButton: some View {
             if let closeLabel {
-                Button {
-                    control?.close()
-                } label: {
-                    ToastCross(size: tokens.button.iconSize.sm * textScale)
-                }
-                .buttonStyle(
-                    RaincoatButtonStyle(
-                        variant: .ghost, size: .sm, isFullWidth: false, isLoading: false, isIconOnly: true
-                    )
-                )
-                .accessibilityLabel(Text(verbatim: closeLabel))
-                .focused($keyboardFocus, equals: .close)
-                .accessibilityFocused($voiceOverFocus, equals: .close)
+                CloseButton(label: Text(verbatim: closeLabel)) { control?.close() }
+                    .focused($keyboardFocus, equals: .close)
+                    .accessibilityFocused($voiceOverFocus, equals: .close)
             }
         }
 
@@ -195,10 +179,12 @@
         }
     }
 
-    /// The message, and the action after it while the two fit on one line. When they do not, the
-    /// message takes the whole width and wraps, and the action moves below it, at the end.
-    private struct MessageAndAction: Layout {
+    /// Lays out the message, the action if there is one, and the close button if there is one, in
+    /// that order: on one line while they fit. When they do not, the message wraps beside the close
+    /// button, and the action moves below both, at the end.
+    private struct ToastLayout: Layout {
         let spacing: CGFloat
+        let hasAction: Bool
 
         func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache _: inout ()) -> CGSize {
             arrangement(width: proposal.width, subviews: subviews).size
@@ -215,41 +201,45 @@
             }
         }
 
-        /// Where the message and the action go in a given width, or in their ideal width when
-        /// there is no limit.
+        /// Where each part goes in a given width, or in their ideal width when there is no limit.
+        /// The frames are in the order of the parts.
         private func arrangement(width: CGFloat?, subviews: Subviews) -> (size: CGSize, frames: [CGRect]) {
             guard let message = subviews.first else { return (.zero, []) }
+            let buttons = subviews.dropFirst().map { $0.sizeThatFits(.unspecified) }
+            let action = hasAction ? buttons.first : nil
+            let close = hasAction ? buttons.dropFirst().first : buttons.first
+
             let available = width ?? .infinity
             let line = message.sizeThatFits(.unspecified)
-            guard subviews.count > 1 else {
-                let size =
-                    line.width <= available
-                    ? line : message.sizeThatFits(ProposedViewSize(width: available, height: nil))
-                return (size, [CGRect(origin: .zero, size: size)])
+            let oneLine = buttons.reduce(line.width) { $0 + spacing + $1.width }
+            if oneLine <= available {
+                var x = line.width
+                let frames = buttons.map { button in
+                    let frame = CGRect(origin: CGPoint(x: x + spacing, y: 0), size: button)
+                    x = frame.maxX
+                    return frame
+                }
+                let height = buttons.reduce(line.height) { max($0, $1.height) }
+                return (CGSize(width: oneLine, height: height), [CGRect(origin: .zero, size: line)] + frames)
             }
-            let action = subviews[1].sizeThatFits(.unspecified)
-            if line.width + spacing + action.width <= available {
-                let size = CGSize(width: line.width + spacing + action.width, height: max(line.height, action.height))
-                return (
-                    size,
-                    [
-                        CGRect(origin: .zero, size: line),
-                        CGRect(x: line.width + spacing, y: 0, width: action.width, height: action.height),
-                    ]
-                )
+
+            // The close button keeps its place at the end of the first line.
+            let beside = close.map { spacing + $0.width } ?? 0
+            let wrapped = message.sizeThatFits(ProposedViewSize(width: max(0, available - beside), height: nil))
+            let firstRow = max(wrapped.height, close?.height ?? 0)
+            // As wide as it may be with an action, which goes to the end, and otherwise no wider
+            // than the message has become.
+            let whole = action.map { max(available, $0.width) } ?? (wrapped.width + beside)
+            var frames = [CGRect(x: 0, y: 0, width: whole - beside, height: wrapped.height)]
+            var height = firstRow
+            if let action {
+                frames.append(CGRect(origin: CGPoint(x: whole - action.width, y: firstRow + spacing), size: action))
+                height += spacing + action.height
             }
-            let wrapped = message.sizeThatFits(ProposedViewSize(width: available, height: nil))
-            let width = max(available, action.width)
-            return (
-                CGSize(width: width, height: wrapped.height + spacing + action.height),
-                [
-                    CGRect(x: 0, y: 0, width: width, height: wrapped.height),
-                    CGRect(
-                        x: width - action.width, y: wrapped.height + spacing, width: action.width,
-                        height: action.height
-                    ),
-                ]
-            )
+            if let close {
+                frames.append(CGRect(origin: CGPoint(x: whole - close.width, y: 0), size: close))
+            }
+            return (CGSize(width: whole, height: height), frames)
         }
     }
 
@@ -258,32 +248,6 @@
         case message
         case action
         case close
-    }
-
-    /// The cross of the close button, in the button's color, with the stroke of its spinner.
-    private struct ToastCross: View {
-        let size: CGFloat
-
-        var body: some View {
-            CrossShape()
-                .stroke(style: StrokeStyle(lineWidth: size / 8, lineCap: .round))
-                .frame(width: size, height: size)
-                // The button is named by the app; the cross is decoration.
-                .accessibilityHidden(true)
-        }
-    }
-
-    /// Two strokes from corner to corner of the middle half of the square.
-    private struct CrossShape: Shape {
-        func path(in rect: CGRect) -> Path {
-            let inset = rect.width / 4
-            var path = Path()
-            path.move(to: CGPoint(x: rect.minX + inset, y: rect.minY + inset))
-            path.addLine(to: CGPoint(x: rect.maxX - inset, y: rect.maxY - inset))
-            path.move(to: CGPoint(x: rect.maxX - inset, y: rect.minY + inset))
-            path.addLine(to: CGPoint(x: rect.minX + inset, y: rect.maxY - inset))
-            return path
-        }
     }
 
     // MARK: - Showing toasts

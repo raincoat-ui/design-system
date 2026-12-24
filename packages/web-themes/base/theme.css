@@ -2,6 +2,7 @@
 
 :root,
 [data-theme="light"] {
+  color-scheme: light;
   --rc-color-neutral-0: #ffffff;
   --rc-color-neutral-50: #fafafb;
   --rc-color-neutral-100: #f3f3f4;
@@ -415,6 +416,7 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --rc-color-bg-canvas: var(--rc-color-neutral-950);
   --rc-color-bg-surface: var(--rc-color-neutral-900);
   --rc-color-bg-raised: var(--rc-color-neutral-950);
@@ -493,6 +495,7 @@
 }
 
 [data-theme="light-hc"] {
+  color-scheme: light;
   --rc-color-bg-surface: var(--rc-color-neutral-0);
   --rc-color-bg-inverse: var(--rc-color-neutral-1000);
   --rc-color-bg-scrim: var(--rc-color-scrim-60);
@@ -543,6 +546,7 @@
 }
 
 [data-theme="dark-hc"] {
+  color-scheme: dark;
   --rc-color-bg-canvas: var(--rc-color-neutral-1000);
   --rc-color-bg-surface: var(--rc-color-neutral-1000);
   --rc-color-bg-raised: var(--rc-color-neutral-1000);
@@ -649,6 +653,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
+    color-scheme: dark;
     --rc-color-bg-canvas: var(--rc-color-neutral-950);
     --rc-color-bg-surface: var(--rc-color-neutral-900);
     --rc-color-bg-raised: var(--rc-color-neutral-950);
@@ -729,6 +734,7 @@
 
 @media (prefers-contrast: more) {
   :root:not([data-theme]) {
+    color-scheme: light;
     --rc-color-bg-surface: var(--rc-color-neutral-0);
     --rc-color-bg-inverse: var(--rc-color-neutral-1000);
     --rc-color-bg-scrim: var(--rc-color-scrim-60);
@@ -781,6 +787,7 @@
 
 @media (prefers-color-scheme: dark) and (prefers-contrast: more) {
   :root:not([data-theme]) {
+    color-scheme: dark;
     --rc-color-bg-canvas: var(--rc-color-neutral-1000);
     --rc-color-bg-surface: var(--rc-color-neutral-1000);
     --rc-color-bg-raised: var(--rc-color-neutral-1000);

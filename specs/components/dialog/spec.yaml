@@ -5,7 +5,7 @@
 # Proposed and accepted in rfcs/0006-dialog-and-sheet.md.
 id: dialog
 name: Dialog
-specVersion: 1.0.0
+specVersion: 1.0.1
 rfc: 6
 group: Overlays
 summary: Interrupts a task to ask for something or to confirm it, in a panel above the screen.
@@ -150,9 +150,15 @@ anatomy:
       - dialog.footer.gap
   close-button:
     description: >-
-      An icon-only ghost Button at the end of the header, named by the app. It is shown only
-      when the footer has no Cancel, so that there is one visible way out, not two that mean
-      the same.
+      An icon-only ghost Button, small, at the end of the header, named by the app. It is shown
+      only when the footer has no Cancel, so that there is one visible way out, not two that
+      mean the same. Its cross, drawn by the component with the stroke of the Button's spinner,
+      is centered on the title's first line and ends where the content ends; the space around
+      the cross reaches into the padding, and does not make the header taller.
+    tokens:
+      - button.ghost.*
+      - button.height.sm
+      - button.icon-size.sm
   drag-handle:
     description: >-
       A short bar at the top of a bottom sheet on iOS and Android, where it can be dragged. It

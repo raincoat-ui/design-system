@@ -212,6 +212,40 @@
             #expect(abs((fill.last ?? 0) - (drawing.width - 1 - padding)) <= 2, "to the trailing padding")
         }
 
+        @Test(arguments: [LayoutDirection.leftToRight, .rightToLeft])
+        func theCloseButtonsCrossIsInLineWithTheTitleAndTheContent(direction: LayoutDirection) throws {
+            let look = DialogAppearance(RaincoatTheme.base.tokens(mode: .light, density: .comfortable))
+            let drawing = try Drawing(
+                DialogPanel(heading: heading(closeLabel: "Close"), content: EmptyView(), actions: EmptyView()),
+                direction: direction,
+                width: 400
+            )
+            // Only the title and the cross are drawn, the cross in the trailing half.
+            let half = drawing.width / 2
+            let cross = drawing.columns(notOf: look.background, inRows: 0..<drawing.height)
+                .filter { direction == .leftToRight ? $0 >= half : $0 < half }
+            let first = try #require(cross.first, "the cross is drawn")
+            let last = try #require(cross.last, "the cross is drawn")
+            // It ends where the content does, the padding in from the trailing edge.
+            let padding = Int(look.padding)
+            if direction == .leftToRight {
+                #expect(abs(last - (drawing.width - 1 - padding)) <= 1, "ends at the padding: \(last)")
+            } else {
+                #expect(abs(first - padding) <= 1, "ends at the padding: \(first)")
+            }
+            // It is centered on the title's line.
+            let rows = (0..<drawing.height).filter { y in
+                (first...last).contains { x in !drawing.has(look.background, at: x, y) }
+            }
+            let top = try #require(rows.first)
+            let bottom = try #require(rows.last)
+            let line = look.title.lineHeight * look.title.size
+            let middle = Double(top + bottom + 1) / 2
+            #expect(abs(middle - (look.padding + line / 2)) <= 1, "centered on the title: \(middle)")
+            // The button around it does not make the header taller than the title.
+            #expect(abs(Double(drawing.height) - (2 * look.padding + line)) < 2, "height \(drawing.height)")
+        }
+
         @Test func aBodySitsBetweenTheHeaderAndTheFooterInTheDescriptionsColor() throws {
             let look = DialogAppearance(RaincoatTheme.base.tokens(mode: .light, density: .comfortable))
             let withBody = try Drawing(

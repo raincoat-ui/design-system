@@ -15,6 +15,7 @@
 import { Dialog as DialogPrimitive } from "radix-ui";
 import * as React from "react";
 import { DIALOG_SIZE_DEFAULT, type DialogSize, type HeadingLevel } from "../../generated/specs.js";
+import { CloseCross } from "../../lib/close-cross.js";
 import { ToastRegionContext, ToastsInReach } from "../../lib/toast-region.js";
 import { cn } from "../../lib/utils.js";
 import { Button } from "./button.js";
@@ -526,21 +527,6 @@ const sectionClasses = cn(
   "pt-[calc(var(--rc-dialog-gap)/2)] pb-[calc(var(--rc-dialog-gap)/2)] first:pt-(--rc-dialog-padding) last:pb-(--rc-dialog-padding)",
 );
 
-function CloseIcon() {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-    >
-      <path d="M6 6l12 12M18 6L6 18" />
-    </svg>
-  );
-}
-
 type SectionProps = React.ComponentProps<"div">;
 
 /**
@@ -566,17 +552,22 @@ function ModalHeader({ slot, className, children, ...props }: SectionProps & { s
     >
       <div className="flex min-w-0 flex-auto flex-col gap-(--rc-space-2)">{children}</div>
       {closeLabel !== undefined && (
-        <DialogPrimitive.Close asChild>
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label={closeLabel}
-            leadingIcon={<CloseIcon />}
-            data-slot="dialog-close-button"
-            className={cn("shrink-0", keyboardFocusRing)}
-            {...keyboard}
-          />
-        </DialogPrimitive.Close>
+        // As tall as the title's first line, with the button centered on it, and pulled outward
+        // until the cross, not the button around it, ends where the content does: by the
+        // button's padding and by the space inside the icon, 4.5 of its 24 units.
+        <div className="me-[calc((var(--rc-button-icon-size-sm)_-_var(--rc-button-height-sm))_/_2_-_var(--rc-button-icon-size-sm)_*_0.1875)] flex h-[calc(var(--rc-dialog-title-font-size)_*_var(--rc-dialog-title-line-height))] shrink-0 items-center">
+          <DialogPrimitive.Close asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={closeLabel}
+              leadingIcon={<CloseCross />}
+              data-slot="dialog-close-button"
+              className={cn("shrink-0", keyboardFocusRing)}
+              {...keyboard}
+            />
+          </DialogPrimitive.Close>
+        </div>
       )}
     </div>
   );
@@ -643,7 +634,7 @@ const titleClasses = cn(
 );
 
 const descriptionClasses = cn(
-  "m-0 text-start wrap-break-word",
+  "m-0 text-start wrap-break-word text-pretty",
   "font-(family-name:--rc-dialog-description-font-family) text-(length:--rc-dialog-description-font-size) leading-(--rc-dialog-description-line-height) font-(--rc-dialog-description-font-weight) tracking-(--rc-dialog-description-letter-spacing)",
   "text-(--rc-dialog-fg)",
 );
@@ -670,7 +661,6 @@ type ModalContentProps = Pick<
 };
 
 export {
-  CloseIcon,
   centeredClasses,
   containerClasses,
   descriptionClasses,

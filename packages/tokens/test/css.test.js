@@ -32,7 +32,7 @@ function parse(text) {
       if (current) current = null;
       else media = null;
     } else {
-      const match = /^(--[\w-]+):\s*(.+);$/.exec(line);
+      const match = /^(--[\w-]+|color-scheme):\s*(.+);$/.exec(line);
       assert.ok(match && current, `unexpected line in the stylesheet: ${raw}`);
       current.set(match[1], match[2]);
     }
@@ -147,7 +147,7 @@ for (const theme of openProject(repoRoot).themes) {
     });
 
     test("the base block declares every token, and nothing else", () => {
-      const want = [...expectedFor("light", "comfortable").keys()].sort();
+      const want = ["color-scheme", ...expectedFor("light", "comfortable").keys()].sort();
       assert.deepEqual([...base.keys()].sort(), want);
       assert.ok(want.length > 150, "expected the full token set");
     });
@@ -177,11 +177,19 @@ for (const theme of openProject(repoRoot).themes) {
         const scope = blockFor(mode);
         const differing = [...expectedFor(mode, "comfortable")]
           .filter(([name, value]) => light.get(name) !== value)
-          .map(([name]) => name)
-          .sort();
-        assert.deepEqual([...scope.keys()].sort(), differing, mode);
+          .map(([name]) => name);
+        assert.deepEqual([...scope.keys()].sort(), ["color-scheme", ...differing].sort(), mode);
         // Component tokens are among them: they are what a nested scope would otherwise get wrong.
         assert.ok(differing.some((name) => name.startsWith("--rc-button-")));
+      }
+    });
+
+    // Scroll bars, and what else the browser draws itself, are dark in the dark modes.
+    test("every mode says whether the browser draws its own parts light or dark", () => {
+      assert.equal(base.get("color-scheme"), "light");
+      for (const mode of MODES.slice(1)) {
+        const scheme = mode.startsWith("dark") ? "dark" : "light";
+        assert.equal(blockFor(mode).get("color-scheme"), scheme, mode);
       }
     });
 
