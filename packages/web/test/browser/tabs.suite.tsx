@@ -1138,6 +1138,28 @@ export function describeTabs(environment: string) {
       });
     });
 
+    describe("a contrast theme of the system", () => {
+      test("the indicator still shows which tab is selected", async (context) => {
+        await withMedia({ forcedColors: "active" }, async () => {
+          context.skip(
+            !matchMedia("(forced-colors: active)").matches,
+            "this browser cannot be given a contrast theme",
+          );
+          const screen = await render(<Product />);
+          const mark = (name: string) =>
+            computed(screen.getByRole("tab", { name }).element(), "::after").backgroundColor;
+          // What the system draws a color of its own as, next to the element's background.
+          const probe = document.createElement("div");
+          probe.style.backgroundColor = "Highlight";
+          screen.container.append(probe);
+          expect(mark("Details")).toBe(computed(probe).backgroundColor);
+          probe.style.backgroundColor = "Canvas";
+          expect(mark("Details")).not.toBe(computed(probe).backgroundColor);
+          expect(mark("Reviews")).not.toBe(mark("Details"));
+        });
+      });
+    });
+
     describe("pointer and touch", () => {
       test("with a mouse, only the visible tab can be hit", async () => {
         const screen = await render(

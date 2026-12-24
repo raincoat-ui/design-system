@@ -49,10 +49,12 @@ jobs:
           retention-days: 1
 
   web:
-    name: ${{ matrix.reader }}, ${{ matrix.browser }}
+    name: ${{ matrix.reader }}, ${{ matrix.browser }}${{ matrix.part && format(' ({0})', matrix.part) }}
     needs: web-app
     runs-on: ${{ matrix.machine }}
-    timeout-minutes: 60
+    # VoiceOver also says what can be done with each item, and takes an hour and more for it all, so
+    # it goes through the screens in two parts.
+    timeout-minutes: 75
     permissions:
       contents: read
     strategy:
@@ -61,7 +63,16 @@ jobs:
         include:
           - { reader: nvda, browser: chrome, machine: windows-2025 }
           - { reader: nvda, browser: firefox, machine: windows-2025 }
-          - { reader: voiceover, browser: safari, machine: macos-26 }
+          - reader: voiceover
+            browser: safari
+            machine: macos-26
+            part: 1
+            screens: dialog toast
+          - reader: voiceover
+            browser: safari
+            machine: macos-26
+            part: 2
+            screens: button input card tabs typography
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,12 +108,15 @@ jobs:
         env:
           READER: ${{ matrix.reader }}
           BROWSER: ${{ matrix.browser }}
-        run: node apps/screen-readers/web/listen.mjs "$READER" "$BROWSER" build/reference-web build/heard
+          SCREENS: ${{ matrix.screens }}
+        run: |
+          read -ra screens <<< "$SCREENS"
+          node apps/screen-readers/web/listen.mjs "$READER" "$BROWSER" build/reference-web build/heard "${screens[@]}"
       - name: Keep what was heard
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: heard-${{ matrix.reader }}-${{ matrix.browser }}
+          name: heard-${{ matrix.reader }}-${{ matrix.browser }}${{ matrix.part && format('-{0}', matrix.part) }}
           path: build/heard
 
   android:

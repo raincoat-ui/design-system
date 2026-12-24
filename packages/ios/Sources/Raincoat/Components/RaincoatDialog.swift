@@ -12,8 +12,12 @@
     // task: from the bottom on iPhone and centered on iPad. It is sized to its content with a
     // presentation detent, and the tokens are inside it: the fill, the title, the description,
     // the spaces, the hairlines, and the footer. The system draws the sheet's corners, its
-    // shadow, the dimming behind it, and the drag indicator, closes it on a swipe or VoiceOver's
-    // escape gesture, and returns VoiceOver to where it was. An alert dialog is the system alert.
+    // shadow, the dimming behind it, and the drag indicator, and closes it on a swipe or
+    // VoiceOver's escape gesture. An alert dialog is the system alert.
+    //
+    // Left to the system, VoiceOver starts on a sheet's drag indicator, and is at the top of the
+    // screen once a sheet has closed. Raincoat starts it on the title, and takes it back to the
+    // control that opened the sheet.
 
     extension View {
         /// Presents a dialog: a short task that must be finished or abandoned before going on.
@@ -197,10 +201,29 @@
 
         @Environment(\.raincoatToastHostModel) private var toastHost
         @State private var id = UUID()
+        #if canImport(UIKit)
+            @State private var opener = VoiceOverOpener()
+        #endif
+
+        /// The sheet has left the screen.
+        private func didDismiss() {
+            #if canImport(UIKit)
+                opener.goBack()
+            #endif
+            onDismiss?()
+        }
+
+        /// The app opened or closed the sheet, which has not moved yet.
+        private func willChange(isOpen: Bool) {
+            #if canImport(UIKit)
+                if isOpen { opener.remember() }
+            #endif
+            toastHost?.setOpen(id, isOpen)
+        }
 
         func body(content: Content) -> some View {
             content
-                .sheet(isPresented: $isPresented, onDismiss: onDismiss) {
+                .sheet(isPresented: $isPresented, onDismiss: { didDismiss() }) {
                     DialogPresentation(
                         kind: kind,
                         heading: heading,
@@ -213,9 +236,34 @@
                     .onAppear { toastHost?.setVisible(id, true) }
                     .onDisappear { toastHost?.setVisible(id, false) }
                 }
-                .onChange(of: isPresented, initial: true) { _, isOpen in toastHost?.setOpen(id, isOpen) }
+                .onChange(of: isPresented, initial: true) { _, isOpen in willChange(isOpen: isOpen) }
         }
     }
+
+    #if canImport(UIKit)
+        /// The control VoiceOver was on when a dialog opened, usually the one that opened it.
+        @MainActor
+        private final class VoiceOverOpener {
+            private weak var element: NSObject?
+
+            func remember() {
+                element = UIAccessibility.focusedElement(using: .notificationVoiceOver) as? NSObject
+            }
+
+            /// Takes VoiceOver back there, if it is still on the screen.
+            func goBack() {
+                guard let element else { return }
+                self.element = nil
+                Task { @MainActor in
+                    // The system moves VoiceOver to the top of the screen as the sheet goes.
+                    try? await Task.sleep(for: .milliseconds(100))
+                    // Another dialog has opened meanwhile, as an app may do when one closes.
+                    guard self.element == nil else { return }
+                    UIAccessibility.post(notification: .layoutChanged, argument: element)
+                }
+            }
+        }
+    #endif
 
     /// Stops the time of the toast on the screen while a system alert is over it.
     private struct ToastPauseBehindAlert: ViewModifier {
@@ -261,6 +309,8 @@
         /// The toasts of the host the dialog is presented from, if there is one.
         var toasts: ToastArea? = nil
 
+        @AccessibilityFocusState private var isOnTitle: Bool
+
         @Tokens private var tokens
         @TextScale(relativeTo: .body) private var textScale
         // The heights of the sections, each with its space, as last laid out.
@@ -283,7 +333,9 @@
 
         var body: some View {
             let look = DialogAppearance(tokens)
-            let sections = DialogSections(heading: heading, close: close, content: content, actions: actions)
+            let sections = DialogSections(
+                heading: heading, close: close, content: content, actions: actions, titleFocus: $isOnTitle
+            )
             let ideal = headerHeight + bodyHeight + footerHeight
             // As tall as the content, once it is measured; the system keeps a sheet within the
             // screen, and the dialog scrolls in what it has (DialogScrolling).
@@ -370,12 +422,27 @@
             .presentationDragIndicator(kind == .sheet ? .visible : .hidden)
             .presentationBackground(Color(look.background))
             .interactiveDismissDisabled(isDismissDisabled)
+            .task { await startOnTitle() }
             #if canImport(UIKit)
                 .onReceive(Self.keyboardChanges) { note in
                     keyboard = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue
                 }
                 .onReceive(Self.keyboardHides) { _ in keyboard = nil }
             #endif
+        }
+
+        /// Moves VoiceOver from the drag indicator to the title once the sheet has come up, unless
+        /// the app starts in a field. A dialog has no drag indicator, and starts on its title.
+        private func startOnTitle() async {
+            guard kind == .sheet else { return }
+            try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
+            #if canImport(UIKit)
+                guard keyboard == nil else { return }
+                let place = UIAccessibility.focusedElement(using: .notificationVoiceOver)
+                if let field = place as? UIResponder, field.isFirstResponder { return }
+            #endif
+            isOnTitle = true
         }
     }
 
@@ -441,6 +508,8 @@
         let close: () -> Void
         let content: Content
         let actions: Actions
+        /// Whether VoiceOver is on the title, for a dialog that moves it there.
+        var titleFocus: AccessibilityFocusState<Bool>.Binding? = nil
 
         var hasBody: Bool { Content.self != EmptyView.self }
         var hasFooter: Bool { Actions.self != EmptyView.self }
@@ -452,7 +521,9 @@
 
         @MainActor
         func headerSection(_ look: DialogAppearance, divider: Bool) -> some View {
-            DialogHeader(heading: heading, look: look, isLast: !hasBody && !hasFooter, close: close)
+            DialogHeader(
+                heading: heading, look: look, isLast: !hasBody && !hasFooter, close: close, titleFocus: titleFocus
+            )
                 .fixedSize(horizontal: false, vertical: true)
                 .overlay(alignment: .bottom) { DialogDivider(look: look, isShown: divider) }
         }
@@ -497,12 +568,22 @@
         let look: DialogAppearance
         let isLast: Bool
         let close: () -> Void
+        let titleFocus: AccessibilityFocusState<Bool>.Binding?
+
+        /// The title is a heading in heading-md, at the level the app gives it.
+        @ViewBuilder private var title: some View {
+            let title = heading.title.raincoatHeading(level: heading.level, variant: .headingMd)
+            if let titleFocus {
+                title.accessibilityFocused(titleFocus)
+            } else {
+                title
+            }
+        }
 
         var body: some View {
             HStack(alignment: .top, spacing: look.gap) {
                 VStack(alignment: .leading, spacing: look.titleGap) {
-                    // The title is a heading in heading-md, at the level the app gives it.
-                    heading.title.raincoatHeading(level: heading.level, variant: .headingMd)
+                    title
                     if let description = heading.description {
                         description.raincoatText(.bodyMd)
                     }

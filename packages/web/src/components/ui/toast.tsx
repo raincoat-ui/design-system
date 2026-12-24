@@ -9,11 +9,21 @@
 // color, size, and duration comes from a Raincoat token.
 import { Toast as RadixToast, VisuallyHidden } from "radix-ui";
 import * as React from "react";
+import { ToastRegionContext } from "../../lib/toast-region.js";
 import { cn } from "../../lib/utils.js";
 import { Button } from "./button.js";
 
 /** How long a toast without an action stays, in milliseconds (RFC 0008). */
 const TOAST_DURATION = 6000;
+
+/** The containers that keep focus in themselves while they are open. */
+const MODALS =
+  '[data-slot="dialog-content"], [data-slot="alert-dialog-content"], [data-slot="sheet-content"]';
+
+/** What Tab stops at in the open toast: the toast, and its buttons. */
+const STOPS = ["", " button"]
+  .map((inside) => `[data-slot="toast"][data-state="open"]${inside}`)
+  .join(", ");
 
 /** The one action a toast can offer. */
 type ToastAction = {
@@ -273,6 +283,11 @@ function LiveToast({
           escapeOutside.current = false;
         });
       }}
+      // An Escape pressed in the toast closes it, also when a dialog is the layer opened last:
+      // the dialog has then prevented it, to stay open, and Radix would leave the toast open too.
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) close();
+      }}
       className={cn(toastClasses)}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
@@ -337,6 +352,11 @@ function ToastProvider({ label, bottomInset = 0, children }: ToastProviderProps)
   const [announcement, setAnnouncement] = React.useState("");
   const nextId = React.useRef(0);
   const viewport = React.useRef<HTMLOListElement>(null);
+  const [region, setRegion] = React.useState<HTMLElement | null>(null);
+  const attachViewport = React.useCallback((list: HTMLOListElement | null) => {
+    viewport.current = list;
+    setRegion(list?.closest<HTMLElement>("[role=region]") ?? list);
+  }, []);
   const returnFocusTo = React.useRef<HTMLElement | null>(null);
   const inBackground = useInBackground();
   const keyboard = useKeyboardInset();
@@ -362,13 +382,12 @@ function ToastProvider({ label, bottomInset = 0, children }: ToastProviderProps)
 
   /** Returns focus to where it was before F8, if focus is among the toasts. */
   const returnFocus = React.useCallback(() => {
-    const region = viewport.current;
     if (!region?.contains(document.activeElement)) return;
     const target = returnFocusTo.current;
     returnFocusTo.current = null;
     if (target?.isConnected) target.focus();
     else (document.activeElement as HTMLElement | null)?.blur();
-  }, []);
+  }, [region]);
 
   React.useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -393,6 +412,36 @@ function ToastProvider({ label, bottomInset = 0, children }: ToastProviderProps)
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [returnFocus]);
 
+  // An open dialog keeps focus in itself and the toasts. Tab past the last button of a toast, or
+  // back past the toast, goes to where focus was in the dialog, and not to the page behind it.
+  React.useEffect(() => {
+    if (!region) return;
+    const inModal = (target: EventTarget | null) =>
+      target instanceof HTMLElement && target.isConnected && target.closest(MODALS) !== null;
+    const onFocusIn = (event: FocusEvent) => {
+      if (inModal(event.relatedTarget)) returnFocusTo.current = event.relatedTarget as HTMLElement;
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      // Radix has moved focus within the toasts by now, and prevented the key, unless there was
+      // nowhere to go.
+      if (event.key !== "Tab" || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
+      if (!inModal(returnFocusTo.current)) return;
+      event.preventDefault();
+      // It leaves Option+Tab alone, by which a keyboard reaches buttons in Safari.
+      const stops = event.altKey ? [...region.querySelectorAll<HTMLElement>(STOPS)] : [];
+      const at = stops.indexOf(document.activeElement as HTMLElement);
+      const next = stops[at + (event.shiftKey ? -1 : 1)];
+      if (next) next.focus();
+      else returnFocus();
+    };
+    region.addEventListener("focusin", onFocusIn);
+    region.addEventListener("keydown", onKeyDown);
+    return () => {
+      region.removeEventListener("focusin", onFocusIn);
+      region.removeEventListener("keydown", onKeyDown);
+    };
+  }, [region, returnFocus]);
+
   const clearance = typeof bottomInset === "number" ? `${bottomInset}px` : bottomInset;
 
   return (
@@ -403,7 +452,7 @@ function ToastProvider({ label, bottomInset = 0, children }: ToastProviderProps)
         swipeDirection="down"
         announcerContainer={nowhere}
       >
-        {children}
+        <ToastRegionContext value={region}>{children}</ToastRegionContext>
         {current && (
           <LiveToast
             key={current.id}
@@ -418,12 +467,13 @@ function ToastProvider({ label, bottomInset = 0, children }: ToastProviderProps)
           />
         )}
         <RadixToast.Viewport
-          ref={viewport}
+          ref={attachViewport}
           data-slot="toast-viewport"
           label={label}
           // F8 is handled above, so that it also goes back.
           hotkey={[]}
-          className="pointer-events-none fixed inset-x-0 bottom-0 m-0 box-border flex list-none flex-col items-center p-(--rc-toast-margin) outline-none"
+          // Above an open dialog and its scrim (z-50), so that the action can be pressed (RFC 0008).
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-60 m-0 box-border flex list-none flex-col items-center p-(--rc-toast-margin) outline-none"
           // Above the on-screen keyboard, or above the app's bottom bar and the device's own
           // bottom edge, whichever is higher.
           style={{

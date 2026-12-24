@@ -9,9 +9,13 @@
 // This file also holds what the three modal surfaces share: the scrim, the container, the
 // header, body, and footer, and the behaviour of focus and scrolling. The AlertDialog
 // (alert-dialog.tsx) and the Sheet (sheet.tsx) are built from these parts.
+//
+// None of the three has aria-modal. The page behind is hidden without it, and with it VoiceOver in
+// Safari is silent about everything outside the container, the announcement of a toast included.
 import { Dialog as DialogPrimitive } from "radix-ui";
 import * as React from "react";
 import { DIALOG_SIZE_DEFAULT, type DialogSize, type HeadingLevel } from "../../generated/specs.js";
+import { ToastRegionContext, ToastsInReach } from "../../lib/toast-region.js";
 import { cn } from "../../lib/utils.js";
 import { Button } from "./button.js";
 import { Heading } from "./typography.js";
@@ -51,6 +55,8 @@ const containerClasses = cn(
   "fixed z-50 m-0 box-border flex flex-col overflow-y-auto outline-none",
   "border-(length:--rc-dialog-border-width) border-solid border-(--rc-dialog-border-color)",
   "bg-(--rc-dialog-bg) [box-shadow:var(--rc-dialog-shadow)]",
+  // A button scrolled into view is not flush with the edge, where its focus ring is cut off.
+  "scroll-py-[calc(var(--rc-button-focus-ring-width)+var(--rc-button-focus-ring-offset))]",
   "font-(family-name:--rc-dialog-description-font-family) text-(length:--rc-dialog-description-font-size) leading-(--rc-dialog-description-line-height) font-(--rc-dialog-description-font-weight) tracking-(--rc-dialog-description-letter-spacing)",
   "text-start wrap-break-word text-(--rc-dialog-fg)",
   // Lines break by the rules of the text's language, as in Text: strictly for Japanese, and
@@ -141,10 +147,14 @@ function footerOverflows(footer: HTMLElement) {
   const buttons = [...footer.children];
   if (buttons.length < 2) return false;
   // Each button is laid out as wide as its content for a moment, and measured; nothing is drawn
-  // in between.
+  // in between. The footer keeps its height meanwhile: WebKit scrolls a container that gets shorter
+  // back to its new end at once, and does not return it when it is as tall as before.
+  const { minHeight } = footer.style;
+  footer.style.minHeight = `${footer.getBoundingClientRect().height}px`;
   footer.setAttribute("data-measuring", "");
   const widths = buttons.map((button) => button.getBoundingClientRect().width);
   footer.removeAttribute("data-measuring");
+  footer.style.minHeight = minHeight;
   const style = getComputedStyle(footer);
   const room = footer.clientWidth - px(style.paddingInlineStart) - px(style.paddingInlineEnd);
   const needed =
@@ -185,6 +195,38 @@ function measure(content: HTMLElement): ModalLayout {
 }
 
 /**
+ * Turns Option+Tab round at the ends of a container, as Radix does Tab. In Safari it is how a
+ * keyboard reaches buttons and links, unless a setting is changed, and Radix leaves it alone:
+ * focus then stays on the last control, or goes to the browser's own.
+ */
+function turnRound(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.key !== "Tab" || !event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.defaultPrevented) return;
+  const controls = [...event.currentTarget.querySelectorAll<HTMLElement>(TABBABLE)].filter(
+    (control) =>
+      !control.matches(":disabled") &&
+      control.getClientRects().length > 0 &&
+      getComputedStyle(control).visibility !== "hidden",
+  );
+  const [from, to] = event.shiftKey
+    ? [controls.at(0), controls.at(-1)]
+    : [controls.at(-1), controls.at(0)];
+  if (!from || !to || event.target !== from) return;
+  event.preventDefault();
+  to.focus();
+}
+
+/**
+ * Scrolls a container just enough to show the control in it that has focus. A focus that a
+ * pointer moved is left alone: it is in view already, and must not move from under the pointer.
+ */
+function revealFocus(content: HTMLElement, byKeyboard: React.RefObject<boolean>) {
+  const active = content.ownerDocument.activeElement;
+  if (!byKeyboard.current || !active || active === content || !content.contains(active)) return;
+  active.scrollIntoView({ block: "nearest" });
+}
+
+/**
  * Keeps a container's layout up to date while it is open: whether the body or the whole
  * container scrolls, the hairlines under the header and above the footer, whether the footer
  * stacks, and whether the body takes focus. It measures again whenever the container, a
@@ -192,7 +234,7 @@ function measure(content: HTMLElement): ModalLayout {
  * that changes size changes the container's size wherever that matters: the container is as
  * wide as the window less a margin, or as tall as the window lets it be.
  */
-function useModalLayout(content: HTMLElement | null) {
+function useModalLayout(content: HTMLElement | null, byKeyboard: React.RefObject<boolean>) {
   const [layout, setLayout] = React.useState<ModalLayout>(SETTLED);
 
   React.useLayoutEffect(() => {
@@ -236,6 +278,14 @@ function useModalLayout(content: HTMLElement | null) {
       content.removeEventListener("scroll", update, { capture: true });
     };
   }, [content]);
+
+  // What has focus moves when the footer stacks, or when the whole container starts to scroll,
+  // as both may right after the container opens.
+  const { scroll, stacked } = layout;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: they are when to look, not what at.
+  React.useLayoutEffect(() => {
+    if (content) revealFocus(content, byKeyboard);
+  }, [content, byKeyboard, scroll, stacked]);
 
   return layout;
 }
@@ -294,14 +344,31 @@ type ModalFocus = {
   onCloseAutoFocus?: (event: Event) => void;
   /** Called on an Escape that closes the container. Preventing it keeps the container open. */
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
+  onFocus?: React.FocusEventHandler<HTMLDivElement>;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
   onPointerDown?: React.PointerEventHandler<HTMLDivElement>;
-  /**
-   * Whether focus starts on the title or on `initialFocus`. An alert dialog leaves the first
-   * focus to Radix, which puts it on Cancel.
-   */
-  focusTitle: boolean;
+  /** Whether focus starts on Cancel, as in an alert dialog, in place of the title. */
+  focusCancel?: boolean;
 };
+
+/**
+ * How long focus waits on a container that opens, in Safari, before it moves to a control in it, in
+ * milliseconds. When it moves there as the container appears, VoiceOver mostly misses it: it does
+ * not say that anything has opened, and stays on the control behind. Heard with VoiceOver, 300 is
+ * enough. With 150, it left out the name of a container that opens on a text field now and then.
+ */
+const SAFARI_FOCUS_DELAY = 300;
+
+/**
+ * Whether VoiceOver may miss a focus that moves to this control as its container appears: in
+ * Safari, and in the browsers built on its engine. A text field on a touch screen gets focus at
+ * once all the same, because the on-screen keyboard comes up only for a focus that a touch moves.
+ */
+function isMissedAtOnce(target: HTMLElement) {
+  // Every browser says AppleWebKit. Chromium, and jsdom, stay at version 537.
+  if (!/AppleWebKit\/(?!537\.)/.test(navigator.userAgent)) return false;
+  return navigator.maxTouchPoints === 0 || !target.matches("input, textarea, [contenteditable]");
+}
 
 /**
  * Where focus goes as a container opens and closes, whether focus in it came from the keyboard,
@@ -313,40 +380,70 @@ function useModalFocus({
   onOpenAutoFocus,
   onCloseAutoFocus,
   onEscapeKeyDown,
+  onFocus,
   onKeyDown,
   onPointerDown,
-  focusTitle,
+  focusCancel = false,
 }: ModalFocus) {
   const setOpen = React.useContext(ModalOpenContext);
+  const toasts = React.useContext(ToastRegionContext);
   const [element, setElement] = React.useState<HTMLDivElement | null>(null);
   // The element that had focus when the container opened. Read as the container's element is
-  // attached, before Radix moves focus into it.
+  // attached, before focus moves into it.
   const opener = React.useRef<HTMLElement | null>(null);
-  // Whether a key was pressed since a pointer last was. Radix moves focus into the container by
+  // Whether a key was pressed since a pointer last was. Focus moves into the container by
   // script, which some browsers do not count as keyboard focus, so the container's own buttons
   // draw their focus ring for it themselves.
   const [keyboard, setKeyboard] = React.useState(false);
-
-  const attach = React.useCallback((node: HTMLDivElement | null) => {
-    if (node) {
-      const active = node.ownerDocument.activeElement;
-      opener.current =
-        active instanceof HTMLElement && active !== node.ownerDocument.body ? active : null;
-      // A control that a key moved focus to shows it, in every browser.
-      setKeyboard(opener.current?.matches(":focus-visible") ?? false);
-    }
-    setElement(node);
+  // The same, for a focus that moves before the state is rendered.
+  const byKeyboard = React.useRef(false);
+  const inputIs = React.useCallback((key: boolean) => {
+    byKeyboard.current = key;
+    setKeyboard(key);
   }, []);
+
+  const attach = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node) {
+        const active = node.ownerDocument.activeElement;
+        opener.current =
+          active instanceof HTMLElement && active !== node.ownerDocument.body ? active : null;
+        // A control that a key moved focus to shows it, in every browser.
+        inputIs(opener.current?.matches(":focus-visible") ?? false);
+      }
+      setElement(node);
+    },
+    [inputIs],
+  );
 
   const props = {
     onOpenAutoFocus: (event: Event) => {
       onOpenAutoFocus?.(event);
-      if (event.defaultPrevented || !focusTitle) return;
+      if (event.defaultPrevented) return;
       event.preventDefault();
       const target =
         initialFocus?.current ??
-        element?.querySelector<HTMLElement>('[data-section="header"] [data-slot$="-title"]');
-      target?.focus();
+        element?.querySelector<HTMLElement>(
+          focusCancel
+            ? '[data-slot="alert-dialog-cancel"]'
+            : '[data-section="header"] [data-slot$="-title"]',
+        );
+      if (!target) return;
+      if (!element || !isMissedAtOnce(target)) {
+        target.focus();
+        return;
+      }
+      // Off the control behind right away: Safari does not hide a control that has focus from
+      // VoiceOver, which could then still go to it.
+      element.focus({ preventScroll: true });
+      setTimeout(() => {
+        // Unless the container is closing, or focus has moved on since, in it or to a toast.
+        const waiting = element.ownerDocument.activeElement === element;
+        if (!waiting || element.dataset.state !== "open") return;
+        // What someone has scrolled by then stays in place.
+        const scrolled = element.scrollTop > 0 || (section(element, "body")?.scrollTop ?? 0) > 0;
+        target.focus({ preventScroll: scrolled });
+      }, SAFARI_FOCUS_DELAY);
     },
     onCloseAutoFocus: (event: Event) => {
       onCloseAutoFocus?.(event);
@@ -360,10 +457,21 @@ function useModalFocus({
         if (target.ownerDocument.activeElement === target) return;
       }
     },
-    onEscapeKeyDown,
+    onEscapeKeyDown: (event: KeyboardEvent) => {
+      // An Escape pressed in a toast closes that toast, and nothing else (see toast.tsx).
+      if (event.target instanceof Node && toasts?.contains(event.target)) event.preventDefault();
+      else onEscapeKeyDown?.(event);
+    },
+    onFocus: (event: React.FocusEvent<HTMLDivElement>) => {
+      onFocus?.(event);
+      // Radix moves focus round, from the last control to the first, without scrolling there. In a
+      // window that is short, or zoomed in on, that control can be out of view.
+      revealFocus(event.currentTarget, byKeyboard);
+    },
     onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
-      setKeyboard(true);
+      inputIs(true);
       onKeyDown?.(event);
+      turnRound(event);
       // Radix gives Escape only to the layer opened last. A toast shown while the container is
       // open, as from an action in it, is opened after it: Radix gives the toast an Escape
       // pressed in the container, and the toast lets it go on (see toast.tsx). So the container
@@ -386,11 +494,11 @@ function useModalFocus({
       setOpen(false);
     },
     onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => {
-      setKeyboard(false);
+      inputIs(false);
       onPointerDown?.(event);
     },
   };
-  return { element, attach, keyboard, props };
+  return { element, attach, keyboard, byKeyboard, props };
 }
 
 /**
@@ -650,6 +758,7 @@ function DialogContent({
   onOpenAutoFocus,
   onCloseAutoFocus,
   onEscapeKeyDown,
+  onFocus,
   onKeyDown,
   onPointerDown,
   className,
@@ -663,11 +772,11 @@ function DialogContent({
     onOpenAutoFocus,
     onCloseAutoFocus,
     onEscapeKeyDown,
+    onFocus,
     onKeyDown,
     onPointerDown,
-    focusTitle: true,
   });
-  const layout = useModalLayout(focus.element);
+  const layout = useModalLayout(focus.element, focus.byKeyboard);
   const contentRef = useBothRefs(ref, focus.attach);
   return (
     <DialogPrimitive.Portal container={container}>
@@ -676,12 +785,12 @@ function DialogContent({
         ref={contentRef}
         data-slot="dialog-content"
         data-size={size}
-        aria-modal="true"
         className={cn(containerClasses, centeredClasses, DIALOG_WIDTHS[size], className)}
         {...focus.props}
         data-scroll={layout.scroll}
         {...props}
       >
+        <ToastsInReach />
         <ModalContext value={{ closeLabel, layout, keyboard: focus.keyboard }}>
           {children}
         </ModalContext>

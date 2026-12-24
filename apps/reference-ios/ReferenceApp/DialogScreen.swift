@@ -87,6 +87,8 @@ private struct RenameField: View {
 
     var body: some View {
         TextField("Name", text: $name)
+            // Its title is only a placeholder, which VoiceOver does not read once there is a name.
+            .accessibilityLabel("Name")
             .textFieldStyle(.roundedBorder)
             // A file name is not prose: it is typed as it is, without corrections or the keyboard's
             // suggestions above the keys.

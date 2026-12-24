@@ -11,7 +11,7 @@ import axe from "axe-core";
 import { type ReactNode, useRef, useState } from "react";
 import { afterEach, beforeEach, describe, expect, inject, test, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { cleanup, render } from "vitest-browser-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -225,9 +225,9 @@ function FilterSheet({
 }
 
 /** A toast with an action, which stays until it is used or closed. */
-const toastWithUndo = (message: string): ToastOptions => ({
+const toastWithUndo = (message: string, onUndo = () => {}): ToastOptions => ({
   message,
-  action: { label: "Undo", onClick: () => {} },
+  action: { label: "Undo", onClick: onUndo },
   closeLabel: "Dismiss",
 });
 
@@ -263,15 +263,17 @@ function ToastPage({ children }: { children: ReactNode }) {
  */
 function ReportDialog({
   sheet = false,
+  onUndo,
   onOpenChange,
   onEscapeKeyDown,
 }: {
   sheet?: boolean;
+  onUndo?: () => void;
   onOpenChange?: (open: boolean) => void;
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
 }) {
   const toast = useToast();
-  const archive = () => toast.show(toastWithUndo("Report archived"));
+  const archive = () => toast.show(toastWithUndo("Report archived", onUndo));
   const trigger = <Button>Open the report</Button>;
   const archiveButton = <Button onClick={archive}>Archive</Button>;
   if (sheet) {
@@ -349,7 +351,7 @@ function Row() {
 }
 
 /** A dialog whose body is much taller than the window. */
-function LongDialog() {
+function LongDialog({ labels = ["Decline", "Accept"] }: { labels?: [string, string] }) {
   return (
     <Dialog defaultOpen>
       <DialogContent closeLabel="Close">
@@ -364,9 +366,9 @@ function LongDialog() {
         </DialogBody>
         <DialogFooter>
           <DialogClose asChild>
-            <Button>Decline</Button>
+            <Button>{labels[0]}</Button>
           </DialogClose>
-          <Button variant="primary">Accept</Button>
+          <Button variant="primary">{labels[1]}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -402,7 +404,6 @@ export function describeDialog(environment: string) {
       test("a dialog is a modal dialog named by its title and described by its description", async () => {
         const { dialog, element } = await open(<RenameDialog />);
         await expect.element(page.getByRole("dialog", { name: "Rename file" })).toBeVisible();
-        await expect.element(dialog).toHaveAttribute("aria-modal", "true");
         await expect.element(dialog).toHaveAccessibleDescription(PARAGRAPH);
         await expect.element(dialog).toHaveAttribute("data-size", "md");
         const title = page.getByRole("heading", { name: "Rename file", level: 2 }).element();
@@ -418,14 +419,12 @@ export function describeDialog(environment: string) {
       test("an alert dialog is an alert dialog named by its title", async () => {
         await open(<DeleteAlert />, "Delete", "alertdialog");
         const alert = page.getByRole("alertdialog", { name: "Delete this address?" });
-        await expect.element(alert).toHaveAttribute("aria-modal", "true");
         await expect.element(alert).toHaveAccessibleDescription("It is removed from your account.");
       });
 
       test("a sheet is a modal dialog named by its title, at the bottom unless told otherwise", async () => {
         const { dialog } = await open(<FilterSheet />, "Filters");
         await expect.element(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
-        await expect.element(dialog).toHaveAttribute("aria-modal", "true");
         await expect.element(dialog).toHaveAttribute("data-edge", "bottom");
       });
 
@@ -478,6 +477,137 @@ export function describeDialog(environment: string) {
         await expect.element(page.getByRole("textbox", { name: "Name" })).toHaveFocus();
       });
 
+      // VoiceOver in Safari mostly misses a focus that moves as the dialog appears: it says nothing
+      // of the dialog, and stays on the control behind it.
+      describe("moves in", () => {
+        const SAFARI =
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15";
+        const CHROME =
+          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+        const browser = (userAgent: string, touch = false) => {
+          vi.spyOn(navigator, "userAgent", "get").mockReturnValue(userAgent);
+          vi.spyOn(navigator, "maxTouchPoints", "get").mockReturnValue(touch ? 5 : 0);
+        };
+        afterEach(() => {
+          vi.restoreAllMocks();
+        });
+
+        /** Opens a dialog, and does something as soon as it is on the page. */
+        const openThen = async (dialog: ReactNode, opener: string, then: () => void) => {
+          const screen = await render(<Page>{dialog}</Page>);
+          const added = new MutationObserver(() => {
+            if (!document.querySelector("[role=dialog], [role=alertdialog]")) return;
+            added.disconnect();
+            then();
+          });
+          added.observe(document.body, { childList: true });
+          const button = screen.getByRole("button", { name: opener });
+          await button.click();
+          return button;
+        };
+
+        /** How long after a dialog is on the page focus is on something in it, in milliseconds. */
+        const delay = async (dialog: ReactNode, opener: string) => {
+          let shown = 0;
+          let focused = 0;
+          const onFocusIn = ({ target }: FocusEvent) => {
+            const dialog = (target as Element).closest("[role=dialog], [role=alertdialog]");
+            if (dialog && dialog !== target) focused ||= performance.now();
+          };
+          document.addEventListener("focusin", onFocusIn);
+          await openThen(dialog, opener, () => {
+            shown = performance.now();
+          });
+          await expect.poll(() => focused && shown).not.toBe(0);
+          document.removeEventListener("focusin", onFocusIn);
+          return focused - shown;
+        };
+
+        test.each([
+          ["the title", <RenameDialog key="title" />, "Rename"],
+          ["a field", <RenameDialog key="field" focusField />, "Rename"],
+          ["Cancel", <DeleteAlert key="cancel" />, "Delete"],
+        ])("a moment later in Safari, and at once elsewhere: %s", async (_what, dialog, opener) => {
+          browser(SAFARI);
+          expect(await delay(dialog, opener)).toBeGreaterThanOrEqual(250);
+          await cleanup();
+          browser(CHROME);
+          expect(await delay(dialog, opener)).toBeLessThan(100);
+        });
+
+        // Safari does not hide what has focus. The button behind would stay in VoiceOver's reach.
+        test("is on the dialog itself until then", async () => {
+          browser(SAFARI);
+          let first: Element | null = null;
+          await openThen(<RenameDialog />, "Rename", () => {
+            setTimeout(() => {
+              first = document.activeElement;
+            }, 0);
+          });
+          await expect.element(page.getByRole("heading", { name: "Rename file" })).toHaveFocus();
+          expect(first).toBe(page.getByRole("dialog").element());
+        });
+
+        test("at once to a field on a touch screen, for its keyboard to come up", async () => {
+          browser(SAFARI, true);
+          expect(await delay(<RenameDialog focusField />, "Rename")).toBeLessThan(100);
+        });
+
+        // In a window this short, the title scrolls with the rest.
+        test("without scrolling back a dialog that was scrolled by then", async () => {
+          browser(SAFARI);
+          await page.viewport(320, 256);
+          await render(<LongDialog />);
+          const dialog = page.getByRole("dialog").element();
+          await expect.poll(() => dialog.getAttribute("data-scroll")).toBe("whole");
+          dialog.scrollTop = 400;
+          expect(document.activeElement).toBe(dialog);
+          await expect.element(page.getByRole("heading", { name: "Terms of use" })).toHaveFocus();
+          expect(dialog.scrollTop).toBe(400);
+        });
+
+        test("not when focus is in the dialog by then", async () => {
+          browser(SAFARI);
+          await openThen(<RenameDialog />, "Rename", () =>
+            document.getElementById("name")?.focus(),
+          );
+          await new Promise((later) => setTimeout(later, 500));
+          await expect.element(page.getByRole("textbox", { name: "Name" })).toHaveFocus();
+        });
+
+        test("not when F8 has moved it to a toast by then", async () => {
+          browser(SAFARI);
+          await render(
+            <ToastPage>
+              <ReportDialog />
+            </ToastPage>,
+          );
+          await page.getByRole("button", { name: "Mark all read" }).click();
+          await expect.poll(openToast).not.toBeNull();
+          const added = new MutationObserver(() => {
+            if (!document.querySelector("[role=dialog]")) return;
+            added.disconnect();
+            const key = new KeyboardEvent("keydown", { key: "F8", bubbles: true });
+            setTimeout(() => document.body.dispatchEvent(key), 20);
+          });
+          added.observe(document.body, { childList: true });
+          await page.getByRole("button", { name: "Open the report" }).click();
+          await new Promise((later) => setTimeout(later, 500));
+          expect(document.activeElement).toBe(openToast());
+        });
+
+        test("not when the dialog is closed by then", async () => {
+          browser(SAFARI);
+          const opener = await openThen(<RenameDialog />, "Rename", () => {
+            const key = new KeyboardEvent("keydown", { key: "Escape", bubbles: true });
+            setTimeout(() => document.body.dispatchEvent(key), 20);
+          });
+          await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+          await new Promise((later) => setTimeout(later, 500));
+          await expect.element(opener).toHaveFocus();
+        });
+      });
+
       test("stays inside while Tab and Shift+Tab move it", async () => {
         const { element } = await open(<RenameDialog closeLabel="Close" footer={false} />);
         const reached = new Set<string>();
@@ -494,6 +624,25 @@ export function describeDialog(environment: string) {
           await userEvent.tab({ shift: true });
           expect(element.contains(document.activeElement)).toBe(true);
         }
+      });
+
+      // Safari's way to reach buttons and links with the keyboard.
+      test("Option+Tab goes round from the last control to the first, and back", async () => {
+        const { element } = await open(<RenameDialog closeLabel="Close" />);
+        const controls = [...element.querySelectorAll<HTMLElement>("button, input")];
+        const first = controls.at(0);
+        const last = controls.at(-1);
+        expect(first).not.toBe(last);
+        last?.focus();
+        await userEvent.keyboard("{Alt>}{Tab}{/Alt}");
+        expect(document.activeElement).toBe(first);
+        await userEvent.keyboard("{Shift>}{Alt>}{Tab}{/Alt}{/Shift}");
+        expect(document.activeElement).toBe(last);
+        // Also for a button that cannot be used at the end.
+        (last as HTMLButtonElement).disabled = true;
+        controls.at(-2)?.focus();
+        await userEvent.keyboard("{Alt>}{Tab}{/Alt}");
+        expect(document.activeElement).toBe(first);
       });
 
       test("returns to the control that opened a dialog without a trigger", async () => {
@@ -550,6 +699,40 @@ export function describeDialog(environment: string) {
         const cancel = page.getByRole("button", { name: "Cancel" });
         await expect.element(cancel).toHaveFocus();
         expect(computed(cancel.element()).outlineStyle).toBe("none");
+      });
+
+      test("moved by the keyboard, is scrolled into view, with its ring, in a window too short for it", async () => {
+        // 1280 by 1024 at 400% zoom, with buttons that stack.
+        await page.viewport(320, 256);
+        document.documentElement.style.fontSize = "125%";
+        const screen = await render(
+          <Page>
+            <DeleteAlert labels={["Keep this address", "Delete this address for good"]} />
+          </Page>,
+        );
+        const inView = (name: string) => {
+          const button = rect(page.getByRole("button", { name, exact: true }).element());
+          const dialog = rect(page.getByRole("alertdialog").element());
+          const ring = number("button.focus-ring.width") + number("button.focus-ring.offset");
+          // To within a pixel: a browser may scroll in whole pixels only.
+          return button.top - ring >= dialog.top - 1 && button.bottom + ring <= dialog.bottom + 1;
+        };
+        // To the button that opens it with Tab: Firefox goes by how focus got there.
+        await userEvent.tab();
+        await userEvent.tab();
+        await expect.element(screen.getByRole("button", { name: "Delete" })).toHaveFocus();
+        await userEvent.keyboard("{Enter}");
+        const keep = page.getByRole("button", { name: "Keep this address" });
+        await expect.element(keep).toHaveFocus();
+        const dialog = page.getByRole("alertdialog").element();
+        expect(dialog.scrollHeight).toBeGreaterThan(dialog.clientHeight);
+        await expect.poll(() => inView("Keep this address")).toBe(true);
+        await userEvent.tab();
+        await expect.poll(() => inView("Delete this address for good")).toBe(true);
+        // Round to the first control again, which Radix does without scrolling.
+        await userEvent.tab();
+        await expect.element(keep).toHaveFocus();
+        await expect.poll(() => inView("Keep this address")).toBe(true);
       });
     });
 
@@ -639,6 +822,142 @@ export function describeDialog(environment: string) {
         await userEvent.keyboard("{Escape}");
         expect(onOpenChange).toHaveBeenCalledWith(false);
         await expect.element(page.getByRole("dialog")).toBeVisible();
+      });
+    });
+
+    describe("a toast over an open dialog", () => {
+      const button = (name: string) => page.getByRole("button", { name });
+
+      describe.each([
+        ["dialog", false],
+        ["sheet", true],
+      ])("a %s", (_kind, sheet) => {
+        test("the toast is drawn above the scrim, and its action runs without closing what is open", async () => {
+          const onOpenChange = vi.fn();
+          const onUndo = vi.fn();
+          await render(
+            <ToastPage>
+              <ReportDialog sheet={sheet} onUndo={onUndo} onOpenChange={onOpenChange} />
+            </ToastPage>,
+          );
+          await button("Open the report").click();
+          await button("Archive").click();
+          await expect.element(button("Undo")).toBeVisible();
+          await settled(openToast() as HTMLElement);
+          // What a press at the middle of Undo lands on.
+          const undo = button("Undo").element();
+          const { left, top, width, height } = rect(undo as HTMLElement);
+          expect(undo.contains(document.elementFromPoint(left + width / 2, top + height / 2))).toBe(
+            true,
+          );
+          await button("Undo").click();
+          expect(onUndo).toHaveBeenCalledTimes(1);
+          await expect.poll(openToast).toBeNull();
+          expect(onOpenChange.mock.calls).toEqual([[true]]);
+          // Focus has not been lost to the page behind.
+          await expect.element(button("Archive")).toHaveFocus();
+        });
+
+        // VoiceOver in Safari is silent about what is outside an element with aria-modal, and every
+        // screen reader about what aria-hidden hides.
+        test("nothing keeps a screen reader from announcing the toast", async () => {
+          await render(
+            <ToastPage>
+              <ReportDialog sheet={sheet} />
+            </ToastPage>,
+          );
+          await button("Open the report").click();
+          await button("Archive").click();
+          await expect.poll(openToast).not.toBeNull();
+          const announcer = document.querySelector('[data-slot="toast-announcer"]');
+          await expect.poll(() => announcer?.textContent).not.toBe("");
+          expect(announcer?.closest('[aria-hidden="true"], [inert]')).toBeNull();
+          expect(document.querySelector("[aria-modal]")).toBeNull();
+        });
+
+        test("F8 moves focus to the toast, and F8, or Tab past its ends, moves it back", async () => {
+          await render(
+            <ToastPage>
+              <ReportDialog sheet={sheet} />
+            </ToastPage>,
+          );
+          await button("Open the report").click();
+          await button("Archive").click();
+          await expect.poll(openToast).not.toBeNull();
+          await userEvent.keyboard("{F8}");
+          expect(document.activeElement).toBe(openToast());
+          await userEvent.keyboard("{F8}");
+          await expect.element(button("Archive")).toHaveFocus();
+
+          await userEvent.keyboard("{F8}");
+          await userEvent.tab();
+          await expect.element(button("Undo")).toHaveFocus();
+          await userEvent.tab();
+          await expect.element(button("Dismiss")).toHaveFocus();
+          await userEvent.tab();
+          await expect.element(button("Archive")).toHaveFocus();
+
+          await userEvent.keyboard("{F8}");
+          await userEvent.tab({ shift: true });
+          await expect.element(button("Archive")).toHaveFocus();
+          expect(openToast()).not.toBeNull();
+        });
+
+        // How a keyboard reaches buttons in Safari, unless a setting is changed.
+        test("Option+Tab goes through the toast's buttons before it goes back", async () => {
+          await render(
+            <ToastPage>
+              <ReportDialog sheet={sheet} />
+            </ToastPage>,
+          );
+          await button("Open the report").click();
+          await button("Archive").click();
+          await expect.poll(openToast).not.toBeNull();
+          await userEvent.keyboard("{F8}");
+          for (const name of ["Undo", "Dismiss", "Archive"]) {
+            await userEvent.keyboard("{Alt>}{Tab}{/Alt}");
+            await expect.element(button(name)).toHaveFocus();
+          }
+
+          await userEvent.keyboard("{F8}");
+          await userEvent.keyboard("{Alt>}{Tab}{/Alt}");
+          await expect.element(button("Undo")).toHaveFocus();
+          await userEvent.keyboard("{Shift>}{Alt>}{Tab}{/Alt}{/Shift}");
+          expect(document.activeElement).toBe(openToast());
+          await userEvent.keyboard("{Shift>}{Alt>}{Tab}{/Alt}{/Shift}");
+          await expect.element(button("Archive")).toHaveFocus();
+          expect(openToast()).not.toBeNull();
+        });
+      });
+
+      test.each([
+        ["shown from the dialog", false],
+        ["shown before the dialog opened", true],
+      ])("Escape in a toast %s closes the toast alone", async (_when, before) => {
+        const onOpenChange = vi.fn();
+        const onEscapeKeyDown = vi.fn();
+        await render(
+          <ToastPage>
+            <ReportDialog onOpenChange={onOpenChange} onEscapeKeyDown={onEscapeKeyDown} />
+          </ToastPage>,
+        );
+        if (before) await button("Mark all read").click();
+        await button("Open the report").click();
+        const title = page.getByRole("heading", { name: "Weekly report" });
+        await expect.element(title).toHaveFocus();
+        if (!before) await button("Archive").click();
+        await expect.poll(openToast).not.toBeNull();
+        await userEvent.keyboard("{F8}");
+        expect(document.activeElement).toBe(openToast());
+        await userEvent.keyboard("{Escape}");
+        await expect.poll(openToast).toBeNull();
+        expect(onOpenChange.mock.calls).toEqual([[true]]);
+        expect(onEscapeKeyDown).not.toHaveBeenCalled();
+        await expect.element(before ? title : button("Archive")).toHaveFocus();
+        // The next one is the dialog's.
+        await userEvent.keyboard("{Escape}");
+        await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+        expect(onOpenChange.mock.calls).toEqual([[true], [false]]);
       });
     });
 
@@ -734,6 +1053,29 @@ export function describeDialog(environment: string) {
         // The header and the footer stayed in place.
         expect(rect(header).top).toBe(headerTop);
         expect(rect(footer).bottom).toBeCloseTo(rect(dialog).bottom - width, 0);
+      });
+
+      // A container measures its footer each time it scrolls, with each label on one line, which
+      // must not move it.
+      test("with a button's label on two lines, a dialog and its body can each be scrolled to the end, and stay there", async () => {
+        const stays = async (element: HTMLElement) => {
+          const end = element.scrollHeight - element.clientHeight;
+          expect(end).toBeGreaterThan(0);
+          element.scrollTop = end;
+          await new Promise((resolve) => setTimeout(resolve, 200));
+          expect(element.scrollTop).toBeGreaterThan(end - 1);
+        };
+        await page.viewport(320, 640);
+        const accept = "Accept the terms of use, and the privacy policy";
+        await render(<LongDialog labels={["Decline", accept]} />);
+        const dialog = page.getByRole("dialog").element() as HTMLElement;
+        await expect.poll(() => section(dialog, "footer").hasAttribute("data-stacked")).toBe(true);
+        expect(dialog.getAttribute("data-scroll")).toBe("body");
+        await stays(section(dialog, "body"));
+
+        await page.viewport(320, 256);
+        await expect.poll(() => dialog.getAttribute("data-scroll")).toBe("whole");
+        await stays(dialog);
       });
 
       test("a body that scrolls and holds no control takes focus, so that the keyboard can scroll it", async () => {

@@ -314,9 +314,10 @@ export function describeInput(environment: string) {
         await expect.element(field).toHaveAttribute("type", "text");
         expect(field.element().tagName).toBe("INPUT");
         expect(parts(field.element()).root.getAttribute("data-size")).toBe("md");
-        // Nothing else is said about it until there is something to say.
+        // Nothing else is said about it until there is something to say, but that it is not in
+        // error, which Safari would otherwise judge by itself.
         await expect.element(field).not.toHaveAttribute("aria-describedby");
-        await expect.element(field).not.toHaveAttribute("aria-invalid");
+        await expect.element(field).toHaveAttribute("aria-invalid", "false");
         await expect.element(field).not.toBeRequired();
         // The label is a label for the field, so a click on it focuses the field.
         await screen.getByText("Full name").click();
@@ -353,7 +354,7 @@ export function describeInput(environment: string) {
           .element(field)
           .toHaveAttribute("aria-describedby", `${id}-description from-the-app`);
         await expect.element(field).toHaveAccessibleDescription("We send the receipt here.");
-        await expect.element(field).not.toHaveAttribute("aria-invalid");
+        await expect.element(field).toHaveAttribute("aria-invalid", "false");
         expect(screen.container.textContent).not.toContain(error);
 
         await screen.rerender(
@@ -648,7 +649,7 @@ export function describeInput(environment: string) {
         expect(control.value).toBe("なま");
         // The field shows no error while the character is not finished.
         expect(errorShown()).toBe(false);
-        await expect.element(locator).not.toHaveAttribute("aria-invalid");
+        await expect.element(locator).toHaveAttribute("aria-invalid", "false");
 
         ime.end(control, "なま");
         await expect.element(locator).toHaveAttribute("aria-invalid", "true");
@@ -672,7 +673,7 @@ export function describeInput(environment: string) {
         await settle(50);
         await expect.element(locator).toHaveAttribute("aria-invalid", "true");
         ime.end(control, "@");
-        await expect.element(locator).not.toHaveAttribute("aria-invalid");
+        await expect.element(locator).toHaveAttribute("aria-invalid", "false");
       });
     });
 

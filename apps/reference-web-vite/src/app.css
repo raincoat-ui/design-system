@@ -124,6 +124,11 @@ p {
   padding-block-end: calc(var(--app-bar-height) + var(--rc-space-6));
 }
 
+/* What the keyboard moves to is scrolled clear of the bar, not behind it. */
+:root:has(.with-bar) {
+  scroll-padding-block-end: var(--app-bar-height);
+}
+
 .bottom-bar {
   position: fixed;
   inset-inline: 0;

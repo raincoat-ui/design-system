@@ -29,6 +29,24 @@ final class TabsTests: XCTestCase {
         app.staticTexts["selected"].label
     }
 
+    /// The tab with this name, which is one element for VoiceOver.
+    ///
+    /// UI testing also lists the icon and the label inside a tab that has an icon, as it lists the
+    /// children of any combined element, and takes everything in a tab bar for a button. The tab is
+    /// the outermost of them, and nothing else on the screen has its name.
+    @MainActor
+    private func tab(
+        _ name: String, in app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
+    ) -> XCUIElement {
+        let named = app.buttons.matching(identifier: name)
+        let outermost = named.element(boundBy: 0)
+        XCTAssertEqual(
+            named.count, 1 + outermost.buttons.matching(identifier: name).count,
+            "\(name) is one tab. The app shows:\n\(app.debugDescription)", file: file, line: line
+        )
+        return outermost
+    }
+
     /// Each tab is given to VoiceOver as a button named by its label, with the selected one
     /// marked, in the order the row shows them. That the row is a tab bar, which makes VoiceOver
     /// read a tab's position, such as "2 of 3", is a trait XCUITest does not show: it lists no tab
@@ -45,9 +63,8 @@ final class TabsTests: XCTestCase {
             Array(translated.prefix(2)),
         ]
         for row in rows {
-            let tabs = row.map { app.buttons[$0] }
+            let tabs = row.map { tab($0, in: app) }
             for (index, tab) in tabs.enumerated() {
-                XCTAssertTrue(tab.exists, "no button named \(row[index]). The app shows:\n\(app.debugDescription)")
                 XCTAssertEqual(tab.label, row[index])
                 // The first tab of each row is selected, and no other.
                 XCTAssertEqual(tab.isSelected, index == 0, row[index])
@@ -107,9 +124,9 @@ final class TabsTests: XCTestCase {
         let names = ["Details", "Reviews", "Shipping", "Photos", "Videos", "Files", "List", "Grid", translated[0]]
         // The frame is the area that takes touches, and the one assistive technology is given.
         for name in names {
-            let tab = app.buttons[name]
-            XCTAssertGreaterThanOrEqual(tab.frame.width, targetMinimum - 0.5, name)
-            XCTAssertGreaterThanOrEqual(tab.frame.height, targetMinimum - 0.5, name)
+            let target = tab(name, in: app).frame
+            XCTAssertGreaterThanOrEqual(target.width, targetMinimum - 0.5, name)
+            XCTAssertGreaterThanOrEqual(target.height, targetMinimum - 0.5, name)
         }
     }
 

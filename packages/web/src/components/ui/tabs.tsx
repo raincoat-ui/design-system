@@ -363,6 +363,9 @@ function TabsTrigger({ className, leadingIcon, children, ...props }: TabsTrigger
         "after:absolute after:inset-x-0 after:bottom-0 after:h-(--rc-tabs-indicator-width) after:bg-transparent after:content-['']",
         "after:transition-[background-color] after:duration-(--rc-tabs-transition-duration) after:ease-(--rc-tabs-transition-easing) motion-reduce:after:transition-none",
         "data-[state=active]:after:bg-(--rc-tabs-indicator-color)",
+        // A contrast theme of Windows takes the colors of an app away, the indicator's too, and
+        // nothing else shows which tab is selected. Its own color for what is selected stays.
+        "forced-colors:data-[state=active]:after:bg-[color:Highlight]",
         // The focus ring, for keyboard focus only, inside the tab's edge, where the scrolling
         // list cannot clip it. Focus that the arrow keys move counts as keyboard focus in every
         // browser.

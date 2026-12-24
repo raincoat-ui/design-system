@@ -30,8 +30,17 @@ if (!process.env.CI) {
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 const reader = readerName === "nvda" ? guidepup.nvda : guidepup.voiceOver;
-/** The reader's own key commands. VoiceOver has them only once it has started. */
-let keys;
+/** NVDA's own key commands. */
+const keys = guidepup.nvda.keyboardCommands;
+/**
+ * VoiceOver's, as the keys a person presses. The driver has commands of its own for them, which
+ * first bring VoiceOver to the front: the page then gets no more keys.
+ */
+const VOICEOVER = {
+  top: "Control+Option+Shift+Home",
+  goInto: "Control+Option+Shift+ArrowDown",
+  nextHeading: "Control+Option+Command+h",
+};
 
 /** How each browser is started, with a profile of its own that asks no questions. */
 const browsers = {
@@ -87,21 +96,36 @@ const TAKES_ARROWS = `Boolean(document.activeElement?.matches(
   "input:not([type=checkbox],[type=radio],[type=button]), textarea, select, [role=tab]",
 ))`;
 
+const MISSED = "the page did not get this key";
+
+/** Every screen starts with its main part. */
+const IN_MAIN = /\bmain\b/;
+
+/** What VoiceOver says on a dialog as a whole, and not on something inside of it. */
+const ON_DIALOG = /(?<!inside of a )web (alert )?dialog( with \d+ items)?([.,]|$)/;
+
 /** What a scenario can do. Every one of these is written down with what was heard. */
 const person = {
   readerName,
   wait,
   section: record.section,
   /** Does something, and writes down what is said, also what is said up to `listen` ms later. */
-  async step(did, action, { listen = 0, note } = {}) {
+  async step(did, action, { listen = 0, note, key } = {}) {
     await heard();
+    if (key) await page.run("window.__keys.splice(0).length");
     await action();
     if (listen > 0) await reader.capture(() => wait(listen), FULL);
-    return record.step({ did, heard: await heard(), focus: await page.focus(), note });
+    const missed = key && !(await page.run("window.__keys.splice(0).length > 0"));
+    return record.step({
+      did,
+      heard: await heard(),
+      focus: await page.focus(),
+      note: missed ? MISSED : note,
+    });
   },
   press(key, options = {}) {
     const real = readerName === "voiceover" ? key.replace(/^(Shift\+)?Tab$/, "Alt+$1Tab") : key;
-    return this.step(options.did ?? key, () => reader.press(real, FULL), options);
+    return this.step(options.did ?? key, () => reader.press(real, FULL), { ...options, key });
   },
   type(text, options) {
     return this.step(`type “${text}”`, () => reader.type(text, { capture: false }), {
@@ -140,9 +164,23 @@ const person = {
       }
       await reader.press("Control+Home", FULL);
     } else {
-      await reader.perform(keys.moveToAreaTop ?? keys.moveToFirst, FULL);
+      await reader.press(VOICEOVER.top, FULL);
     }
     return record.step({ did: "to the top", heard: await heard(), focus: await page.focus() });
+  },
+
+  /** To the start of the page, to read it from there. */
+  async topOfPage() {
+    const { heard: phrases } = await this.top();
+    if (readerName === "voiceover" && !IN_MAIN.test(phrases.join(" "))) await intoThePage();
+  },
+
+  /** To the start of the open dialog. VoiceOver can stop at the dialog as a whole, and goes in. */
+  async topOfDialog() {
+    const { heard: phrases } = await this.top();
+    if (readerName === "voiceover" && phrases.some((phrase) => ON_DIALOG.test(phrase))) {
+      await this.step("into the dialog", () => reader.press(VOICEOVER.goInto, FULL));
+    }
   },
 
   /** From where the reading cursor is, item by item, until it stays where it is. */
@@ -159,10 +197,14 @@ const person = {
 
   /** Through the page's headings, until there are no more. */
   async headings(most = 30) {
-    await this.top();
+    await this.topOfPage();
     let last;
     for (let count = 0; count < most; count++) {
-      const { heard: phrases } = await this.step("next heading", () => reader.nextHeading(FULL));
+      const { heard: phrases } = await this.step("next heading", () =>
+        readerName === "voiceover"
+          ? reader.press(VOICEOVER.nextHeading, FULL)
+          : reader.nextHeading(FULL),
+      );
       const words = phrases.join(" ");
       if (/no (more|next) heading|not found/i.test(words) || words === last) return;
       last = words;
@@ -186,9 +228,13 @@ const person = {
 
   /** With Tab to the control of this name, as a person without a mouse gets there. */
   async tabTo(name, { most = 40 } = {}) {
-    for (let count = 0; count < most; count++) {
+    let missed = 0;
+    for (let count = 0; count < most && missed < 4; count++) {
       if ((await page.focus())?.includes(name)) return;
-      await this.press("Tab");
+      const { note } = await this.press("Tab");
+      // With NVDA, Tab goes on through the browser's own controls and comes round to the page.
+      missed = readerName === "voiceover" && note === MISSED ? missed + 1 : 0;
+      if (missed === 1) await keyboardToPage();
     }
     throw new Error(`Tab did not reach “${name}”`);
   },
@@ -196,11 +242,46 @@ const person = {
   async open(path) {
     await page.go(path);
     await wait(1500);
+    if (readerName === "voiceover") await keyboardToPage();
     await heard();
     // The keyboard starts at the top of the page, not in the browser's own controls.
     await page.run("document.body.tabIndex = -1, document.body.focus(), document.body.blur(), 0");
   },
 };
+
+/** VoiceOver back into the page, when it is on the window around it: a new page can leave it there. */
+async function intoThePage() {
+  await heard();
+  await reader.press(VOICEOVER.top, FULL);
+  let words = (await heard()).join(" ");
+  if (IN_MAIN.test(words)) return;
+  for (let count = 0; count < 10 && !/web content/.test(words); count++) {
+    await reader.next(FULL);
+    words = (await heard()).join(" ");
+  }
+  await reader.press(VOICEOVER.goInto, FULL);
+  record.step({ did: "back into the page, which VoiceOver had left", heard: await heard() });
+}
+
+/** Whether the page gets the keys that are pressed. Nothing uses this one. */
+async function hasKeyboard() {
+  await page.run("window.__keys.splice(0).length");
+  await reader.press("F13", { capture: false });
+  await wait(300);
+  return page.run("window.__keys.splice(0).length > 0");
+}
+
+/** The keyboard back into the page, if something else has come to the front. */
+async function keyboardToPage() {
+  if (await hasKeyboard()) return;
+  await toFront();
+  record.step({
+    did: "Safari to the front again, for the keyboard",
+    heard: await heard(),
+    focus: await page.focus(),
+    note: (await hasKeyboard()) ? undefined : "the page still gets no keys",
+  });
+}
 
 /** Brings the browser's window to the front, where the keys go. */
 async function toFront() {
@@ -222,7 +303,6 @@ async function toFront() {
 
 let failed = 0;
 await reader.start({ capture: true });
-keys = reader.keyboardCommands ?? reader.keyCodeCommands;
 try {
   const [program, ...options] = browsers[browserName](`${page.url}/`);
   const opened = page.opened();
@@ -238,7 +318,7 @@ try {
   });
   if (readerName === "voiceover") {
     // Into the page: VoiceOver starts on the window around it.
-    await person.step("interact with the page", () => reader.interact(FULL));
+    await person.step("into the page", () => reader.press(VOICEOVER.goInto, FULL));
   }
   for (const [name, visit] of Object.entries(screens)) {
     if (wanted.length > 0 && !wanted.includes(name)) continue;

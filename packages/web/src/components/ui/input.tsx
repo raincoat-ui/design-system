@@ -292,7 +292,9 @@ function Input(props: InputProps) {
     id,
     "data-slot": "input-control",
     "aria-describedby": describedBy || undefined,
-    "aria-invalid": shown.invalid || undefined,
+    // Also said when it is false. Without it, Safari goes by the browser's own check, by which a
+    // required field is invalid before anyone has typed in it.
+    "aria-invalid": shown.invalid ?? false,
     onCompositionStart,
     onCompositionEnd,
     onKeyDown,

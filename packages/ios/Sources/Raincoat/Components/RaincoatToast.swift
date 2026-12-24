@@ -390,6 +390,8 @@
                                 isInDialog: dialog != nil
                             )
                         )
+                        // It is drawn over the content, and read after it.
+                        .accessibilitySortPriority(-1)
                         .id(id)
                         .transition(transition(toast))
                 }

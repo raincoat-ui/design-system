@@ -25,6 +25,7 @@ declare module "vitest/browser" {
     emulateMedia: (media: {
       colorScheme?: "light" | "dark" | null;
       reducedMotion?: "reduce" | "no-preference" | null;
+      forcedColors?: "active" | "none" | null;
     }) => Promise<void>;
   }
 }

@@ -228,3 +228,18 @@ None. These are new components.
 - **Starting focus on the first control.** Radix's default. It reads well for a form, which is
   why the app can choose it, but in a dialog that starts with a link or a destructive button it
   puts focus somewhere surprising.
+
+## Amendments
+
+### 2026-12-24: when focus moves in, and aria-modal
+
+The accessibility audit heard VoiceOver in Safari mostly say nothing when a dialog opened
+([issue 113](https://github.com/raincoat-ui/design-system/issues/113)), and nothing about a toast over
+one ([issue 108](https://github.com/raincoat-ui/design-system/issues/108)). Changed on the web, for
+the dialog, the alert dialog, and the sheet:
+
+| Aspect             | Decision                                                                                                                                                                                                                                                                     |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| When focus moves   | In Safari, 0.3 seconds after the dialog appears. VoiceOver mostly misses a focus that moves in the same instant. Until then focus is on the dialog itself: Safari would leave the button behind in VoiceOver's reach for as long as it has focus. In other browsers, at once |
+| Text fields, touch | At once in every browser: the on-screen keyboard comes up only for a focus that a touch moves                                                                                                                                                                                |
+| `aria-modal`       | Left out. With it, VoiceOver in Safari is silent about everything outside the dialog, announcements too. What the attribute is for is done without it: the page behind is hidden from assistive technology, and inert                                                        |

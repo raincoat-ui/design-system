@@ -94,6 +94,7 @@ export default defineConfig({
       "class-variance-authority",
       "clsx",
       "radix-ui",
+      "radix-ui/internal",
       "radix-ui/slot",
       "react",
       "react-dom",

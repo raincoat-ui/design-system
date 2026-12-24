@@ -6,7 +6,7 @@
 async function readAll(person, name, path) {
   person.section(`${name}: read from top to bottom`);
   await person.open(path);
-  await person.top();
+  await person.topOfPage();
   await person.walk();
   person.section(`${name}: headings`);
   await person.headings();
@@ -66,7 +66,7 @@ export const screens = {
       person.section(`Dialog: ${title}`);
       await person.open("/dialog");
       await person.tabTo(button);
-      await person.press("Enter", { listen: 2500, did: `Enter, on “${button}”` });
+      await person.press("Enter", { listen: 4000, did: `Enter, on “${button}”` });
     };
     for (const [button, title] of [
       ["Rename", "a dialog with a form"],
@@ -78,7 +78,7 @@ export const screens = {
       person.section(`Dialog: ${title}, with Tab`);
       for (let count = 0; count < 5; count++) await person.press("Tab");
       person.section(`Dialog: ${title}, read inside`);
-      await person.top();
+      await person.topOfDialog();
       await person.walk({ most: 14 });
       person.section(`Dialog: ${title}, Escape`);
       await person.press("Escape", { listen: 1500 });
@@ -95,7 +95,7 @@ export const screens = {
       );
     }
     await inside("Terms of use", "long content");
-    await person.top();
+    await person.topOfDialog();
     await person.walk({ most: 5 });
     await person.press("Escape", { listen: 1500 });
   },
@@ -130,7 +130,9 @@ export const screens = {
     );
     person.section("Tabs: manual activation");
     await person.tabTo("Note");
-    await person.press("ArrowRight", { listen: 1000 });
+    for (const key of ["ArrowRight", "ArrowLeft", "ArrowRight"]) {
+      await person.press(key, { listen: 2000 });
+    }
     await person.press("Space", { listen: 1500 });
   },
 
@@ -165,6 +167,7 @@ export const screens = {
     await person.press("Enter", { listen: 2500, did: "Enter, on “Edit address”" });
     await person.tabTo("Save draft");
     await person.press("Enter", { listen: 3500, did: "Enter, on “Save draft”" });
+    person.note("the toasts now", await person.ask(TOASTS));
     // Without F8, as on a touch screen: whether the reading cursor gets from the dialog to it.
     await person.walk({ most: 6 });
     await person.press("F8", { listen: 1500 });

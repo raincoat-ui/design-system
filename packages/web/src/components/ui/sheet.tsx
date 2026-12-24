@@ -10,6 +10,7 @@
 import { Dialog as SheetPrimitive } from "radix-ui";
 import * as React from "react";
 import { SHEET_EDGE_DEFAULT, type SheetEdge } from "../../generated/specs.js";
+import { ToastsInReach } from "../../lib/toast-region.js";
 import { cn } from "../../lib/utils.js";
 import {
   containerClasses,
@@ -151,6 +152,7 @@ function SheetContent({
   onOpenAutoFocus,
   onCloseAutoFocus,
   onEscapeKeyDown,
+  onFocus,
   onKeyDown,
   onPointerDown,
   className,
@@ -165,11 +167,11 @@ function SheetContent({
     onOpenAutoFocus,
     onCloseAutoFocus,
     onEscapeKeyDown,
+    onFocus,
     onKeyDown,
     onPointerDown,
-    focusTitle: true,
   });
-  const layout = useModalLayout(focus.element);
+  const layout = useModalLayout(focus.element, focus.byKeyboard);
   const narrow = useNarrowWindow(focus.element, edge === "end");
   const placed: SheetEdge = edge === "end" && narrow ? "bottom" : edge;
   const contentRef = useBothRefs(ref, focus.attach);
@@ -180,7 +182,6 @@ function SheetContent({
         ref={contentRef}
         data-slot="sheet-content"
         data-edge={placed}
-        aria-modal="true"
         className={cn(containerClasses, EDGES[placed], reducedMotion, className)}
         // A bottom sheet keeps its content above the system's home indicator, where there is one.
         style={
@@ -190,6 +191,7 @@ function SheetContent({
         data-scroll={layout.scroll}
         {...props}
       >
+        <ToastsInReach />
         <ModalContext value={{ closeLabel, layout, keyboard: focus.keyboard }}>
           {children}
         </ModalContext>

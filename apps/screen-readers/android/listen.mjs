@@ -5,7 +5,8 @@
 //   node android/listen.mjs <results> [screen ...]
 //
 // An emulator with TalkBack has to be running (a system image with Google Play has it), with the
-// reference app and the speech engine of engine/ installed. It reports and does not judge.
+// reference app and the speech engine of engine/ installed. It writes down what it hears, and checks
+// only what an audit found wrong before.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { recorder } from "../record.mjs";
@@ -22,6 +23,7 @@ mkdirSync(results, { recursive: true });
 const record = recorder(results, "talkback", "TalkBack, Android");
 const device = await talkBack();
 let pictures = 0;
+let failed = 0;
 
 const person = {
   section: record.section,
@@ -64,8 +66,9 @@ const person = {
       const words = heard.join(" ");
       silent = words ? 0 : silent + 1;
       if (silent === 3) return;
-      // Round to the start: the first two items again, in the same order.
-      if (said.length > 4 && said.at(-1) === said[0] && words === said[1]) return;
+      // Round to the start of what is on the screen, after the silence at the end. A card whose
+      // picture has scrolled away is heard again without it.
+      if (words && said.at(-1) === "" && said.some((before) => before.endsWith(words))) return;
       said.push(words);
     }
   },
@@ -73,13 +76,17 @@ const person = {
   async to(name, { most = 60 } = {}) {
     for (let count = 0; count < most; count++) {
       const { heard } = await person.next();
-      if (heard.some((phrase) => phrase.startsWith(name))) return;
+      if (heard.some((phrase) => phrase.startsWith(name))) return heard;
     }
     throw new Error(`Swiping did not reach “${name}”`);
   },
+  /** Checks something for a fault that was fixed once. */
+  check(right, what) {
+    if (!right) failed += 1;
+    person.note(right ? "as it should be" : "WRONG", what);
+  },
 };
 
-let failed = 0;
 try {
   await wait(15000); // TalkBack says that it is on, and may open its own introduction
   record.section("Versions");
