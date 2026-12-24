@@ -6,7 +6,7 @@
 async function readAll(person, name, path) {
   person.section(`${name}: read from top to bottom`);
   await person.open(path);
-  await person.top();
+  await person.topOfPage();
   await person.walk();
   person.section(`${name}: headings`);
   await person.headings();

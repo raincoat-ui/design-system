@@ -87,6 +87,11 @@ const TAKES_ARROWS = `Boolean(document.activeElement?.matches(
   "input:not([type=checkbox],[type=radio],[type=button]), textarea, select, [role=tab]",
 ))`;
 
+const MISSED = "the page did not get this key";
+
+/** Every screen starts with its main part. */
+const IN_MAIN = /\bmain\b/;
+
 /** What a scenario can do. Every one of these is written down with what was heard. */
 const person = {
   readerName,
@@ -103,7 +108,7 @@ const person = {
       did,
       heard: await heard(),
       focus: await page.focus(),
-      note: missed ? "the page did not get this key" : note,
+      note: missed ? MISSED : note,
     });
   },
   press(key, options = {}) {
@@ -159,6 +164,12 @@ const person = {
     return record.step({ did: "to the top", heard: await heard(), focus: await page.focus() });
   },
 
+  /** To the start of the page, to read it from there. */
+  async topOfPage() {
+    const { heard: phrases } = await this.top();
+    if (readerName === "voiceover" && !IN_MAIN.test(phrases.join(" "))) await intoThePage();
+  },
+
   /** From where the reading cursor is, item by item, until it stays where it is. */
   async walk({ most = 120, back = false } = {}) {
     let last;
@@ -173,7 +184,7 @@ const person = {
 
   /** Through the page's headings, until there are no more. */
   async headings(most = 30) {
-    await this.top();
+    await this.topOfPage();
     let last;
     for (let count = 0; count < most; count++) {
       const { heard: phrases } = await this.step("next heading", () => reader.nextHeading(FULL));
@@ -200,9 +211,13 @@ const person = {
 
   /** With Tab to the control of this name, as a person without a mouse gets there. */
   async tabTo(name, { most = 40 } = {}) {
-    for (let count = 0; count < most; count++) {
+    let missed = 0;
+    for (let count = 0; count < most && missed < 4; count++) {
       if ((await page.focus())?.includes(name)) return;
-      await this.press("Tab");
+      const { note } = await this.press("Tab");
+      // With NVDA, Tab goes on through the browser's own controls and comes round to the page.
+      missed = readerName === "voiceover" && note === MISSED ? missed + 1 : 0;
+      if (missed === 1) await keyboardToPage();
     }
     throw new Error(`Tab did not reach “${name}”`);
   },
@@ -210,28 +225,51 @@ const person = {
   async open(path) {
     await page.go(path);
     await wait(1500);
-    if (readerName === "voiceover") await intoThePage();
+    if (readerName === "voiceover") await keyboardToPage();
     await heard();
     // The keyboard starts at the top of the page, not in the browser's own controls.
     await page.run("document.body.tabIndex = -1, document.body.focus(), document.body.blur(), 0");
   },
 };
 
-/**
- * VoiceOver back into the page, when it is on the window around it: a new page can leave it there.
- * Every screen starts with its main part.
- */
+/** VoiceOver back into the page, when it is on the window around it: a new page can leave it there. */
 async function intoThePage() {
   await heard();
   await reader.perform(keys.moveToAreaTop ?? keys.moveToFirst, FULL);
   let words = (await heard()).join(" ");
-  if (/\bmain\b/.test(words)) return;
+  if (IN_MAIN.test(words)) return;
   for (let count = 0; count < 10 && !/web content/.test(words); count++) {
     await reader.next(FULL);
     words = (await heard()).join(" ");
   }
   await reader.interact(FULL);
   record.step({ did: "back into the page, which VoiceOver had left", heard: await heard() });
+}
+
+/** Whether the page gets the keys that are pressed. Nothing uses this one. */
+async function hasKeyboard() {
+  await page.run("window.__keys.splice(0).length");
+  await reader.press("F13", { capture: false });
+  await wait(300);
+  return page.run("window.__keys.splice(0).length > 0");
+}
+
+/**
+ * The keyboard back into the page. A command that moves VoiceOver takes it out, when it ends on
+ * something that cannot have focus, such as the page's main part, or on the window. It is back once
+ * VoiceOver is on a control.
+ */
+async function keyboardToPage() {
+  if (await hasKeyboard()) return;
+  await intoThePage();
+  for (let count = 0; count < 15 && !(await page.focus()); count++) await reader.next(FULL);
+  const reached = await page.focus();
+  record.step({
+    did: "the keyboard back into the page, with VoiceOver on a control",
+    heard: await heard(),
+    focus: reached,
+    note: (await hasKeyboard()) ? undefined : "the page still gets no keys",
+  });
 }
 
 /** Brings the browser's window to the front, where the keys go. */
