@@ -3,7 +3,9 @@
 Raincoat components for iOS 17 and later, written in SwiftUI. Every color, size, and text style
 they use comes from a Raincoat theme.
 
-Prereleases are tagged in `https://github.com/raincoat-ui/design-system-swift`. The
+Add `https://github.com/raincoat-ui/design-system-swift` to the app as a package. Versions follow
+[semantic versioning](https://semver.org): only a new major version removes or renames anything,
+after it has been deprecated for at least two minor versions and 90 days. The
 [releases page](https://github.com/raincoat-ui/design-system/releases) says which registries each
 version has reached.
 

@@ -17,21 +17,69 @@ import {
   VERSIONED,
 } from "./lib.mjs";
 
-/** The entries of one version in a changelog written by Changesets, as paragraphs of text. */
+/** The kinds of change Changesets writes, the most important first, and their headings here. */
+const KINDS = [
+  ["major", "Major changes"],
+  ["minor", "Minor changes"],
+  ["patch", "Patch changes"],
+];
+
+/**
+ * Joins the wrapped lines of an entry, and keeps its paragraphs and the lists in it: GitHub shows
+ * every line break in a release's notes.
+ */
+function unwrap(entry) {
+  const lines = [];
+  for (const line of entry.split("\n")) {
+    const goesOn = lines.length > 0 && lines.at(-1) !== "" && !/^\s*(?:- |$)/.test(line);
+    if (goesOn) lines.push(`${lines.pop()} ${line.trim()}`);
+    else lines.push(line.trimEnd());
+  }
+  return lines.join("\n");
+}
+
+/** The entries of one version in a changelog written by Changesets, each with its kind. */
 export function entries(changelog, version) {
   const start = changelog.split("\n").findIndex((line) => line.trim() === `## ${version}`);
   if (start === -1) return [];
   const lines = changelog.split("\n").slice(start + 1);
   const end = lines.findIndex((line) => line.startsWith("## "));
-  const section = (end === -1 ? lines : lines.slice(0, end)).join("\n");
-  return (
-    section
-      .split(/\n(?=- )/)
-      .map((entry) => entry.trim())
-      .filter((entry) => entry.startsWith("- "))
-      // Drop the commit hash Changesets puts first, and join wrapped lines.
-      .map((entry) => entry.replace(/^- (?:[0-9a-f]{7,}: )?/, "").replaceAll(/\s*\n\s*/g, " "))
-  );
+  const found = [];
+  let kind = "patch";
+  for (const line of end === -1 ? lines : lines.slice(0, end)) {
+    const heading = /^### (Major|Minor|Patch) Changes$/.exec(line.trim());
+    if (heading) kind = heading[1].toLowerCase();
+    else if (line.startsWith("- ")) found.push({ kind, lines: [line] });
+    // Before the first entry there is only text such as "No changes in this release."
+    else found.at(-1)?.lines.push(line);
+  }
+  return found.map((entry) => ({
+    kind: entry.kind,
+    // Drop the commit hash Changesets puts first.
+    text: unwrap(entry.lines.join("\n").trim()).replace(/^- (?:[0-9a-f]{7,}: )?/, ""),
+  }));
+}
+
+/** The entries of several changelogs, each once, under the most important kind it has in any. */
+export function merge(changelogs) {
+  const rank = (kind) => KINDS.findIndex(([name]) => name === kind);
+  const merged = new Map();
+  for (const { kind, text } of changelogs.flat()) {
+    const known = merged.get(text);
+    if (known === undefined || rank(kind) < rank(known)) merged.set(text, kind);
+  }
+  return [...merged].map(([text, kind]) => ({ kind, text }));
+}
+
+/** The changes as a list, or as a list under a heading for each kind when there are several. */
+function changeLines(changes) {
+  if (changes.length === 0) return ["- No recorded changes.", ""];
+  const groups = KINDS.map(([kind, heading]) => ({
+    heading,
+    texts: changes.filter((change) => change.kind === kind).map((change) => `- ${change.text}`),
+  })).filter((group) => group.texts.length > 0);
+  if (groups.length === 1) return [...groups[0].texts, ""];
+  return groups.flatMap((group) => [`### ${group.heading}`, "", ...group.texts, ""]);
 }
 
 export function notes({
@@ -45,12 +93,7 @@ export function notes({
   if (isPrerelease(version)) {
     lines.push("> This is a prerelease. Anything in it may change before 1.0.", "");
   }
-  lines.push(
-    "## Changes",
-    "",
-    ...(changes.length > 0 ? changes.map((change) => `- ${change}`) : ["- No recorded changes."]),
-    "",
-  );
+  lines.push("## Changes", "", ...changeLines(changes));
   lines.push(
     "## Install",
     "",
@@ -128,14 +171,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const pendingAt = process.argv.indexOf("--npm-pending");
   const npmPending =
     pendingAt === -1 ? [] : (process.argv[pendingAt + 1] ?? "").split(/\s+/).filter(Boolean);
-  const changes = [];
-  for (const dir of VERSIONED) {
-    const file = join(repoRoot, dir, "CHANGELOG.md");
-    if (!existsSync(file)) continue;
-    for (const entry of entries(readFileSync(file, "utf8"), version)) {
-      if (!changes.includes(entry)) changes.push(entry);
-    }
-  }
+  const changelogs = VERSIONED.map((dir) => join(repoRoot, dir, "CHANGELOG.md")).filter(existsSync);
+  const changes = merge(changelogs.map((file) => entries(readFileSync(file, "utf8"), version)));
   const swiftPending = process.argv.includes("--swift-pending");
   process.stdout.write(notes({ version, changes, npmPending, swiftPending }));
 }

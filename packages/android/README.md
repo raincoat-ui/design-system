@@ -3,7 +3,9 @@
 Raincoat components for Android 8 (API 26) and later, written in Jetpack Compose. Every color,
 size, and text style they use comes from a Raincoat theme.
 
-The current version is the prerelease `0.1.0-next.7`. Anything in it may change before 1.0.
+The current version is `1.0.0`. Versions follow [semantic versioning](https://semver.org):
+only a new major version removes or renames anything, after it has been deprecated for at least
+two minor versions and 90 days.
 
 ## Install
 
@@ -22,7 +24,7 @@ dependencyResolutionManagement {
 
 // build.gradle.kts
 dependencies {
-    implementation("io.github.raincoat-ui:ui:0.1.0-next.7")
+    implementation("io.github.raincoat-ui:ui:1.0.0")
 }
 ```
 

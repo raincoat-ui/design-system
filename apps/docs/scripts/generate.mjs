@@ -853,7 +853,7 @@ otherwise it reads "Not yet". The spec linter fails when a listed file does not 
 not mention the name. Components are listed by group, then by name, as in the contents.
 
 The matrix reads the repository at the commit the site was built from, which can be ahead of
-the latest prerelease. The [releases page](${REPO_URL}/releases) says what each release
+the latest release. The [releases page](${REPO_URL}/releases) says what each release
 carries.
 `,
 );

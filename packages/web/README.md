@@ -4,14 +4,15 @@ Raincoat components for React 19. They are [shadcn/ui](https://ui.shadcn.com) co
 [Radix](https://www.radix-ui.com) primitives, and every color, size, and duration they use comes
 from a Raincoat theme.
 
-Prereleases are published to npm with the `next` tag. The
+Versions follow [semantic versioning](https://semver.org): only a new major version removes or
+renames anything, after it has been deprecated for at least two minor versions and 90 days. The
 [releases page](https://github.com/raincoat-ui/design-system/releases) says which registries each
 version has reached.
 
 ## Install
 
 ```sh
-pnpm add @raincoat-ui/react@next @raincoat-ui/theme-base@next
+pnpm add @raincoat-ui/react @raincoat-ui/theme-base
 ```
 
 `@raincoat-ui/theme-base` is the base theme. Every theme is a package of its own,

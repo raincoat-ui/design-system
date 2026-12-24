@@ -13,8 +13,8 @@ on a best-effort basis; you will be told what to expect once the report is confi
 
 ## Supported versions
 
-Before 1.0, only the latest release receives fixes. From 1.0, the latest minor release of the
-current major version receives fixes.
+The latest minor release of the current major version receives fixes. The prereleases before 1.0
+receive none.
 
 ## Scope
 
@@ -29,5 +29,3 @@ Out of scope: vulnerabilities in applications that use Raincoat, unless Raincoat
   packages are the exception: the reference apps install each release as soon as it is published.
 - npm packages are published from CI with provenance; other artifacts carry build attestations.
 - Each release ships a software bill of materials.
-
-These measures take effect with the first release (milestone 1).

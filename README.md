@@ -13,17 +13,19 @@ on top.
 
 **Documentation: <https://raincoat-ui.github.io/design-system/>**
 
-> **Status: milestone 3, the v1 components, complete.** One token source drives seven
-> components on the web, iOS, and Android, in two themes: the Button, Typography, Input, Card,
-> Dialog and Sheet, Tabs, and Toast. They are published as prereleases to npm, the Maven
-> repository, and the Swift mirror. Milestone 4, hardening, is next. The
-> [releases page](https://github.com/raincoat-ui/design-system/releases) says which registries
-> each one has reached, the
+> **Status: 1.0, stable.** One token source drives seven components on the web, iOS, and Android, in
+> two themes: the Button, Typography, Input, Card, Dialog and Sheet, Tabs, and Toast. They are
+> published to npm, the Maven repository, and the Swift mirror, with provenance and a bill of
+> materials. Versions follow semantic versioning: nothing is removed before the next major version,
+> or sooner than two minor versions and 90 days after it is deprecated. The
+> [releases page](https://github.com/raincoat-ui/design-system/releases) says what each release
+> changes, the
 > [parity matrix](https://raincoat-ui.github.io/design-system/components/parity-matrix/) which
-> platforms each component is on, and the [roadmap](docs/roadmap.md) what each milestone
-> delivers.
+> platforms each component is on, the [accessibility audit](docs/maintaining/accessibility-audit.md)
+> what was heard with real screen readers and what was not tried, and the
+> [roadmap](docs/roadmap.md) what each milestone delivered.
 
-## What it will be
+## What it is
 
 - **One source of truth.** Design tokens in the [DTCG 2025.10](https://www.designtokens.org/tr/2025.10/)
   JSON format and platform-neutral component specs.
@@ -39,7 +41,7 @@ on top.
 
 The decisions behind this are recorded in [docs/adr](docs/adr/README.md).
 
-## Repository layout today
+## Repository layout
 
 | Path                         | What it holds                                                      |
 | ---------------------------- | ------------------------------------------------------------------ |
