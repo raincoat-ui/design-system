@@ -130,7 +130,7 @@ Raincoat in awesome-design-systems.
 
 ## Evidence on Hand
 
-- The prereleases 0.1.0-next.0 to 0.1.0-next.6 on GitHub Releases, with provenance
+- The prereleases 0.1.0-next.0 to 0.1.0-next.7 on GitHub Releases, with provenance
   attestations and a bill of materials. From 0.1.0-next.1 on, each is on npm, the Maven
   repository, and the Swift mirror. 0.1.0-next.2 was published to npm through trusted
   publishing, with no token; 0.1.0-next.3 brought two new npm packages, the Ink theme and the
@@ -148,6 +148,8 @@ Raincoat in awesome-design-systems.
   for milestone 3 in `docs/roadmap.md`.
 - The contrast table on the docs site (`foundations/contrast`): every declared color pair in
   every mode, all checks passing.
+- The accessibility audit of 0.1.0-next.7 ([issue 115](https://github.com/raincoat-ui/design-system/issues/115)), done by an AI agent with real screen
+  readers on virtual machines, simulators, and emulators. Not by a person, and not on real devices.
 - Platform test evidence: the reference apps' accessibility audits, the pixel tests of each
   component on each platform, the visual snapshot baselines, and the planted-GPL proof of the
   license gate (pull request 1).

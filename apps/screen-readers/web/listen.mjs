@@ -29,7 +29,32 @@ if (!process.env.CI) {
 }
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-const reader = readerName === "nvda" ? guidepup.nvda : guidepup.voiceOver;
+const driver = readerName === "nvda" ? guidepup.nvda : guidepup.voiceOver;
+const SENDS_KEYS = ["press", "next", "previous", "act", "perform", "nextHeading"];
+
+/** Whether macOS refused a key because System Events, which passes it on, had just quit. */
+const isRefused = (error) =>
+  Boolean(error) &&
+  (/Connection is invalid\. \(-609\)/.test(error.message) || isRefused(error.cause));
+
+/** The driver, which gives a refused key once more. System Events is back by then. */
+const reader = new Proxy(driver, {
+  get(_target, name) {
+    const member = driver[name];
+    if (typeof member !== "function") return member;
+    if (!SENDS_KEYS.includes(name)) return member.bind(driver);
+    return async (...given) => {
+      try {
+        return await member.apply(driver, given);
+      } catch (error) {
+        if (!isRefused(error)) throw error;
+        console.log(`macOS refused a key (${name}), which is given once more`);
+        await wait(2000);
+        return member.apply(driver, given);
+      }
+    };
+  },
+});
 /** NVDA's own key commands. */
 const keys = guidepup.nvda.keyboardCommands;
 /**
@@ -301,8 +326,24 @@ async function toFront() {
   throw new Error("The browser did not come to the front");
 }
 
+/**
+ * Turns the screen reader on. A machine that has only just been set up can be too slow to answer the
+ * driver, which gives up after a few seconds.
+ */
+async function start() {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await reader.start({ capture: true });
+    } catch (error) {
+      if (attempt === 5) throw error;
+      console.log(`The screen reader did not start (try ${attempt}): ${error.message}`);
+      await wait(20_000);
+    }
+  }
+}
+
 let failed = 0;
-await reader.start({ capture: true });
+await start();
 try {
   const [program, ...options] = browsers[browserName](`${page.url}/`);
   const opened = page.opened();

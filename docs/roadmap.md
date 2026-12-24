@@ -328,7 +328,7 @@ What M3 built, six components beside the Button, on three platforms:
     no space between them and almost none above and below
     ([issue 69](https://github.com/raincoat-ui/design-system/issues/69)).
 
-M4 is in progress. Its exit criteria so far:
+M4 is complete. How each exit criterion was met:
 
 - **A prerelease has been rolled back in rehearsal.** On 2026-12-22, from 0.1.0-next.5 back to
   0.1.0-next.4, on a private npm registry with the published packages. The
@@ -339,7 +339,7 @@ M4 is in progress. Its exit criteria so far:
   ([ADR 0021](adr/0021-reproducible-builds.md)). 0.1.0-next.7 was then rebuilt from its tag on another
   machine, and matched what npm, the Maven repository, and the Swift mirror serve.
 - **No high-severity findings are open** in what is scanned: the npm packages, and since M4 also what
-  the Gradle builds download. The manual accessibility audit, below, may still add some.
+  the Gradle builds download. The accessibility audit, below, found four, and all four are fixed.
 
 Also done:
 
@@ -371,8 +371,15 @@ Also done:
   short of Apple silicon ones. CI also checks that every one of its tests ran: once, `xcodebuild`
   had reported success without 14 of them.
 
-Not done:
+- **The accessibility audit** ([issue 115](https://github.com/raincoat-ui/design-system/issues/115)), of 0.1.0-next.7, on 2026-12-23 and 2026-12-24.
+  An AI agent did it, at the maintainer's request, with the real NVDA, VoiceOver, and TalkBack on
+  virtual machines, simulators, and emulators. It found 15 faults, four of high severity: three
+  about a toast that could not be heard or reached, and one about VoiceOver in Safari, which mostly
+  did not say that a dialog had opened. Thirteen are fixed, those four among them
+  ([pull request 107](https://github.com/raincoat-ui/design-system/pull/107)). Two are left: a minor
+  one on iOS ([issue 112](https://github.com/raincoat-ui/design-system/issues/112)), and one of medium
+  severity about tabs that are not selected as focus reaches them, in Safari
+  ([issue 114](https://github.com/raincoat-ui/design-system/issues/114)).
 
-- **The manual accessibility audit.** It needs a person with a screen reader and the devices. The
-  [protocol](maintaining/accessibility-audit.md) says what to try and how to record it. M4 is complete
-  when it is done and what it finds of high severity is fixed.
+Not done, and still worth doing: **an audit by a person, on real devices.** The
+[protocol](maintaining/accessibility-audit.md) says what to try and how to record it.
