@@ -48,8 +48,55 @@ jobs:
           path: apps/reference-web-vite/dist
           retention-days: 1
 
+  compare:
+    name: compare keys on tabs and panels (${{ matrix.copy }})
+    if: github.event_name == 'workflow_dispatch'
+    needs: web-app
+    runs-on: macos-26
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        copy: [1]
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+      - name: Install the screen reader's driver
+        run: pnpm install --frozen-lockfile --filter @raincoat-ui/screen-readers
+      - name: Take the built app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: reference-web
+          path: build/reference-web
+      - name: Set up the screen reader
+        working-directory: apps/screen-readers
+        run: |
+          pnpm exec guidepup setup --ci || pnpm exec guidepup setup --ci
+          pnpm exec guidepup install
+      - name: Let Tab reach every control
+        run: defaults write NSGlobalDomain AppleKeyboardUIMode -int 2
+      - name: Listen
+        run: node apps/screen-readers/web/compare.mjs build/reference-web build/heard
+      - name: Keep what was heard
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compared-${{ matrix.copy }}
+          path: build/heard
+
   web:
     name: ${{ matrix.reader }}, ${{ matrix.browser }}${{ matrix.part && format(' ({0})', matrix.part) }}
+    if: github.event_name != 'workflow_dispatch'
     needs: web-app
     runs-on: ${{ matrix.machine }}
     # VoiceOver also says what can be done with each item, and takes an hour and more for it all, so
@@ -121,6 +168,7 @@ jobs:
 
   android:
     name: talkback, android
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     permissions:
@@ -172,6 +220,7 @@ jobs:
 
   ios:
     name: voiceover, ios
+    if: github.event_name != 'workflow_dispatch'
     # VoiceOver runs in the simulator since iOS 27, and Xcode 27.2 is the first that drives it well.
     runs-on: xcode-27
     timeout-minutes: 90
