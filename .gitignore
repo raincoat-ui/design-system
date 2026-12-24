@@ -48,6 +48,7 @@ packages/claude-design/.stage/
 apps/docs/src/content/docs/*
 !apps/docs/src/content/docs/index.mdx
 apps/docs/public/theme-fonts/
+apps/docs/src/generated/
 .astro/
 
 # the stylesheet that loads a web reference app's theme, written before each build

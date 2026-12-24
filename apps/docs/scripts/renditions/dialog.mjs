@@ -8,9 +8,9 @@
 // Button's renditions, which site.css styles.
 import { code, platesInEveryMode } from "../markdown.mjs";
 
-/** The close button's cross, in the ghost button's color. */
+/** The close button's cross, in the ghost button's color, on the line of the title. */
 const CLOSE =
-  '<span class="rc-dialog-close" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>';
+  '<span class="rc-dialog-close" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>';
 
 /** A dialog's parts: its title (a paragraph, so that it stays out of the page's outline). */
 const panel = ({ kind, size = "md", title, description, body, actions = [], close = false }) =>
@@ -71,11 +71,12 @@ const sheet = (edge) =>
 
 /**
  * @param {{spec: object}} _context
- * @returns {{note: string, sections: {heading: string, body: string}[], styles: string}}
+ * @returns {{lead: string, note: string, sections: {heading: string, body: string}[], styles: string}}
  */
 export default function renditions(_context) {
   const kinds = [window("dialog", rename), window("alert", alert)].join("");
   return {
+    lead: window("dialog", rename),
     note: `The panels on this page are static renditions, not the component: a small window, with
 the scrim filling it and a dialog on it. They are styled only with the custom properties of the
 generated theme stylesheet, and each panel under "In every color mode" selects its mode with a
@@ -109,6 +110,13 @@ sheets are the system sheet and an alert dialog the system alert.`,
   inline-size: 100%;
   padding: var(--rc-dialog-margin);
   background: var(--rc-dialog-scrim);
+}`,
+      // At the top of the page, the plate itself is the window.
+      `.rc-lead .rc-stage {
+  padding: 0;
+}`,
+      `.rc-lead .rc-dialog-window {
+  padding-block: calc(var(--rc-dialog-margin) * 3);
 }`,
       `.rc-dialog-window[data-kind="sheet-bottom"] {
   padding-block-end: 0;
@@ -182,11 +190,11 @@ sheets are the system sheet and an alert dialog the system alert.`,
   letter-spacing: var(--rc-dialog-title-letter-spacing);
 }`,
       `.rc-dialog-close {
-  display: inline-flex;
+  display: flex;
+  flex: none;
   align-items: center;
-  justify-content: center;
-  inline-size: var(--rc-button-height-sm);
-  block-size: var(--rc-button-height-sm);
+  block-size: calc(var(--rc-dialog-title-font-size) * var(--rc-dialog-title-line-height));
+  margin-inline-end: calc(var(--rc-button-icon-size-sm) * -0.1875);
   color: var(--rc-button-ghost-fg);
 }`,
       `.rc-dialog-close svg {

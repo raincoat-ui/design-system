@@ -6,7 +6,7 @@
 import { code, platesInEveryMode } from "../markdown.mjs";
 
 /** A row of tabs, the first selected, over the hairline. */
-const row = (labels) =>
+export const row = (labels) =>
   `<div class="rc-tabs-specimen">${labels
     .map(
       (label, index) =>
@@ -14,18 +14,7 @@ const row = (labels) =>
     )
     .join("")}</div>`;
 
-export default function renditions(_context) {
-  return {
-    note: `The panels under "In every color mode" are static renditions, not the component: a row of
-three tabs, the first selected. They are styled only with the custom properties of the generated
-theme stylesheet, and each panel selects its mode with a ${code("data-theme")} attribute.`,
-    sections: [
-      {
-        heading: "In every color mode",
-        body: platesInEveryMode(row(["Details", "Reviews", "Shipping"])),
-      },
-    ],
-    styles: `
+export const styles = `
 .rc-tabs-specimen {
   display: flex;
   inline-size: 100%;
@@ -52,6 +41,20 @@ theme stylesheet, and each panel selects its mode with a ${code("data-theme")} a
   border-block-end-color: var(--rc-tabs-indicator-color);
   color: var(--rc-tabs-fg-selected);
 }
-`,
+`;
+
+export default function renditions(_context) {
+  return {
+    lead: row(["Details", "Reviews", "Shipping"]),
+    note: `The panels under "In every color mode" are static renditions, not the component: a row of
+three tabs, the first selected. They are styled only with the custom properties of the generated
+theme stylesheet, and each panel selects its mode with a ${code("data-theme")} attribute.`,
+    sections: [
+      {
+        heading: "In every color mode",
+        body: platesInEveryMode(row(["Details", "Reviews", "Shipping"])),
+      },
+    ],
+    styles,
   };
 }

@@ -330,6 +330,10 @@ site-search kbd kbd {
   border-block-start: 2px solid var(--rc-site-rule);
 }
 
+.sl-markdown-content > .sl-heading-wrapper:first-child {
+  margin-block-start: 0;
+}
+
 .sl-markdown-content h3 {
   margin-block-start: 2.25rem;
 }
@@ -365,8 +369,16 @@ site-search kbd kbd {
 }
 
 /* Tables read like a manual's specification tables: an ink rule under the head, hairlines
-   between rows, no fills. */
+   between rows, no fills. Each is as wide as the column, in a frame (scripts/markdown.mjs) that
+   scrolls sideways when the columns do not fit. */
+.rc-table {
+  container-type: inline-size;
+  overflow-x: auto;
+}
+
 .sl-markdown-content table {
+  display: table;
+  inline-size: 100%;
   font-size: var(--sl-text-sm);
   font-variant-numeric: tabular-nums;
 }
@@ -383,6 +395,7 @@ site-search kbd kbd {
   color: var(--sl-color-white);
   font-weight: 600;
   background: transparent;
+  vertical-align: bottom;
 }
 
 .sl-markdown-content tr:nth-child(2n) {
@@ -390,11 +403,12 @@ site-search kbd kbd {
 }
 
 .sl-markdown-content td code,
-.sl-markdown-content td:has(.rc-swatch) {
+.sl-markdown-content td .rc-color {
   white-space: nowrap;
 }
 
-/* Swatch cells stay on one line at a smaller size, so the description column keeps its width. */
+/* A swatch and its value stay on one line at a smaller size, so the description column keeps its
+   width. The opacity of a translucent color may go below them. */
 .sl-markdown-content td:has(.rc-swatch) {
   padding-inline-end: 0.75rem;
   font-size: 0.75rem;
@@ -408,6 +422,96 @@ site-search kbd kbd {
   inline-size: 1rem;
   block-size: 1rem;
   margin-inline-end: 0.3rem;
+}
+
+/* On a phone, a table with prose in it is stacked. A row becomes a block between hairlines: its
+   first cell, then each other cell beside the name of its column. The names are drawn, not
+   spoken: a screen reader has them from the head row, which is only out of sight. */
+@container (max-width: 34rem) {
+  [data-stacks] :is(table, tbody, tr, td) {
+    display: block;
+  }
+
+  [data-stacks] thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  [data-stacks] tbody {
+    border-block-start: 1px solid var(--rc-site-rule);
+  }
+
+  [data-stacks] tr {
+    border-block-end: 1px solid var(--sl-color-gray-5);
+    padding-block: 0.75rem;
+  }
+
+  .sl-markdown-content [data-stacks] td {
+    margin: 0;
+    border: 0;
+    padding: 0.125rem 0;
+    overflow-wrap: anywhere;
+  }
+
+  .sl-markdown-content [data-stacks] td:first-child {
+    color: var(--sl-color-white);
+    font-weight: 600;
+  }
+
+  .sl-markdown-content [data-stacks] td:not(:first-child) {
+    display: flow-root;
+    padding-inline-start: 7rem;
+  }
+
+  .sl-markdown-content [data-stacks] td:empty {
+    display: none;
+  }
+
+  [data-stacks] td::before {
+    float: inline-start;
+    inline-size: 6.25rem;
+    margin-inline-start: -7rem;
+    color: var(--sl-color-gray-3);
+    font-size: var(--sl-text-sm);
+    content: var(--rc-column) / "";
+  }
+
+  [data-stacks] td:first-child::before {
+    content: none;
+  }
+
+  [data-stacks] td:nth-child(2) {
+    --rc-column: var(--rc-column-2);
+  }
+
+  [data-stacks] td:nth-child(3) {
+    --rc-column: var(--rc-column-3);
+  }
+
+  [data-stacks] td:nth-child(4) {
+    --rc-column: var(--rc-column-4);
+  }
+
+  [data-stacks] td:nth-child(5) {
+    --rc-column: var(--rc-column-5);
+  }
+
+  [data-stacks] td:nth-child(6) {
+    --rc-column: var(--rc-column-6);
+  }
+
+  .sl-markdown-content [data-stacks] td code {
+    white-space: normal;
+  }
+}
+
+/* What a row's first cell says after its name. */
+.sl-markdown-content td .rc-secondary {
+  color: var(--sl-color-gray-3);
+  font-weight: 400;
 }
 
 /* Notes are ruled boxes, not tinted ones: the variant shows in the outline and the title. */
@@ -582,9 +686,72 @@ starlight-toc a[aria-current="true"]:hover {
   font-size: var(--sl-text-body);
 }
 
+/* One screen under each theme, side by side on the columns of the principles below. Each theme
+   is drawn in both modes, and the page's own mode shows. */
+.rc-themes {
+  display: grid;
+  gap: 1.5rem 2.5rem;
+  margin-block: 2.5rem 0;
+}
+
+.rc-themes .rc-plate {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+:root[data-theme="light"] .rc-themes [data-mode="dark"],
+:root[data-theme="dark"] .rc-themes [data-mode="light"] {
+  display: none;
+}
+
+.rc-themes .rc-stage {
+  flex: 1;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 1.5rem;
+  padding: 1.5rem;
+}
+
+.rc-themes .rc-input {
+  inline-size: 100%;
+}
+
+.rc-themes .rc-themes-actions {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.rc-themes .rc-toast {
+  align-self: center;
+  margin-block-start: auto;
+}
+
+.rc-themes-caption {
+  margin-block-start: 1rem;
+  font-size: var(--sl-text-sm);
+}
+
+:root[data-has-hero] .starlight-aside {
+  margin-block-start: 3rem;
+}
+
 @media (min-width: 50em) {
   .hero .tagline {
     max-inline-size: 34ch;
+  }
+
+  .rc-themes {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  :root[data-has-hero] .starlight-aside__content {
+    columns: 2;
+    column-gap: 2.5rem;
   }
 }
 
@@ -729,10 +896,6 @@ starlight-toc a[aria-current="true"]:hover {
   border-radius: var(--rc-site-corner);
 }
 
-.rc-stage > * {
-  margin: 0;
-}
-
 /* A plate with its caption: the color mode it shows, as a label above it. */
 .rc-plate {
   margin: 1.25rem 0 0;
@@ -746,6 +909,55 @@ starlight-toc a[aria-current="true"]:hover {
 
 .rc-plate .rc-stage {
   margin-block: 0.5rem 0;
+}
+
+/* The plate that opens a component's page: its caption is a remark on it, not its name. */
+.rc-lead {
+  margin-block: 2rem;
+}
+
+.rc-lead .rc-stage {
+  justify-content: center;
+  margin-block: 0;
+  padding-block: 3rem;
+}
+
+.rc-lead figcaption {
+  margin-block-start: 0.625rem;
+  color: var(--sl-color-gray-3);
+  font-weight: 400;
+}
+
+/* Text styles, each at its own size across the column, under its token. */
+.rc-samples {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sl-markdown-content .rc-samples {
+  max-inline-size: none;
+}
+
+.rc-samples li {
+  border-block-end: 1px solid var(--sl-color-gray-5);
+  padding-block: 0.875rem;
+}
+
+.sl-markdown-content .rc-samples code {
+  color: var(--sl-color-gray-3);
+  font-size: 0.75rem;
+}
+
+.sl-markdown-content .rc-samples p {
+  max-inline-size: none;
+  margin: 0.25rem 0 0;
+  color: var(--sl-color-white);
+}
+
+/* The plates of the Themes page, whose five buttons fit on one line. */
+.rc-themed {
+  gap: 0.5rem;
 }
 
 .rc-button {
