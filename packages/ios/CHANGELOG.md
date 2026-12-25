@@ -1,5 +1,12 @@
 # @raincoat-ui/swift
 
+## 1.0.1
+
+### Patch Changes
+
+- f83c807: The close button of a Dialog and a Sheet is in line with the rest: its cross is centered on the title's first line and ends where the content below ends. Before, it sat a little low and short of the edge, and made the header taller than its title. Its cross is now the one a Toast has, with the same stroke, on the web, iOS, and Android.
+- f83c807: In a Toast whose message wraps, the action sits at the end edge, under the close button. Before, it stopped short of it, at the end of the message's column.
+
 ## 1.0.0
 
 ### Minor Changes
