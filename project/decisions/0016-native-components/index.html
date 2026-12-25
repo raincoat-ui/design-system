@@ -7,7 +7,7 @@
 			(window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
 		document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
 	})();
-</script><link rel="stylesheet" href="/design-system/_astro/print.C9eyqPGL.css" media="print"><link rel="stylesheet" href="/design-system/_astro/middleware.COJFKkhp.css"><style>@layer starlight.components.icon{svg[data-astro-cid-juvfdlws]{color:var(--sl-icon-color);font-size:var(--sl-icon-size,1em);width:1em;height:1em;overflow:visible}}
+</script><link rel="stylesheet" href="/design-system/_astro/print.C9eyqPGL.css" media="print"><link rel="stylesheet" href="/design-system/_astro/middleware.BbpzXvXt.css"><style>@layer starlight.components.icon{svg[data-astro-cid-juvfdlws]{color:var(--sl-icon-color);font-size:var(--sl-icon-size,1em);width:1em;height:1em;overflow:visible}}
 </style><script type="module" src="/design-system/_astro/page.BBhK4Yit.js"></script></head><body data-astro-cid-fy7rnbp6><a class="sl-skip-link" href="#_top" data-astro-cid-lo2t7uvh>Skip to content</a><div class="page sl-flex" data-astro-cid-aab5fvji><header class="header" data-astro-cid-aab5fvji><div class="header" data-astro-cid-pulmb6rr><div class="title-wrapper sl-flex" data-astro-cid-pulmb6rr><a href="/design-system/" class="site-title sl-flex" data-astro-cid-5tg2r43s><img class="light:sl-hidden print:hidden" alt="Raincoat" src="/design-system/_astro/raincoat-logo-dark.CMmnjvhr.svg" width="291" height="64" data-astro-cid-5tg2r43s><img class="dark:sl-hidden print:block" alt="Raincoat" src="/design-system/_astro/raincoat-logo-light.DEUigS9Z.svg" width="291" height="64" data-astro-cid-5tg2r43s><span class="sr-only" translate="no" data-astro-cid-5tg2r43s>Raincoat</span></a></div><div class="sl-flex print:hidden" data-astro-cid-pulmb6rr><site-search data-translations="{&quot;placeholder&quot;:&quot;Search&quot;}" data-astro-cid-wd7ajwul="true"><button data-open-modal disabled aria-label="Search" aria-keyshortcuts="Control+K" data-astro-cid-wd7ajwul><svg data-astro-cid-wd7ajwul="true" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="--sl-icon-size: 1em;" data-astro-cid-juvfdlws><path d="M21.71 20.29 18 16.61A9 9 0 1 0 16.61 18l3.68 3.68a.999.999 0 0 0 1.42 0 1 1 0 0 0 0-1.39ZM11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z"/></svg><span class="sl-hidden md:sl-block" aria-hidden="true" data-astro-cid-wd7ajwul>Search</span><kbd class="sl-hidden md:sl-flex" style="display: none" data-astro-cid-wd7ajwul><kbd data-astro-cid-wd7ajwul>Ctrl</kbd><kbd data-astro-cid-wd7ajwul>K</kbd></kbd></button><dialog style="padding: 0" aria-label="Search" data-astro-cid-wd7ajwul><div class="dialog-frame sl-flex" data-astro-cid-wd7ajwul><button data-close-modal class="sl-flex md:sl-hidden" data-astro-cid-wd7ajwul>Cancel</button><div class="search-container" data-astro-cid-wd7ajwul><div id="starlight__search" data-astro-cid-wd7ajwul></div></div></div></dialog></site-search><script>
 	(() => {
 		const openBtn = document.querySelector('button[data-open-modal]');
@@ -70,6 +70,7 @@ have made a worse native component.</p>
 <p>A native component follows its spec and takes every color and size from tokens. Where the
 platform already provides a behavior that people can configure, the component uses the
 platform’s.</p>
+<div class="rc-table" data-stacks style="--rc-column-1:&quot;Topic&quot;;--rc-column-2:&quot;iOS (SwiftUI)&quot;;--rc-column-3:&quot;Android (Compose)&quot;">
 <table>
 <thead>
 <tr>
@@ -126,6 +127,7 @@ platform’s.</p>
 </tr>
 </tbody>
 </table>
+</div>
 <p>A button takes the room it shows on every platform. In 0.1.0-next.0 the minimum target was part
 of the layout size on iOS and Android, so a small button took more room than it showed and did
 not line up with its neighbours as drawn. The maintainer chose to change that. The cost is that
