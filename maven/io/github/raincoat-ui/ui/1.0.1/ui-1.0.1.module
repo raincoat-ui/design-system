@@ -1,0 +1,154 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "io.github.raincoat-ui",
+    "module": "ui",
+    "version": "1.0.1",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.9.4"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "io.github.raincoat-ui",
+          "module": "tokens",
+          "version": {
+            "requires": "1.0.1"
+          }
+        },
+        {
+          "group": "io.github.raincoat-ui",
+          "module": "theme-base",
+          "version": {
+            "requires": "1.0.1"
+          }
+        },
+        {
+          "group": "androidx.compose.runtime",
+          "module": "runtime"
+        },
+        {
+          "group": "androidx.compose.ui",
+          "module": "ui"
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "ui-1.0.1.aar",
+          "url": "ui-1.0.1.aar",
+          "size": 305325,
+          "sha512": "6b1b37f5996f054e9b988527ef668424393242b4006ce17eb265fea95efb8daa8e08482e6d8637d43673b8ee03d5904b8a404796c129318d28d78f3ee022edac",
+          "sha256": "98de0808bdfcecd24b0db3c035e9803ddda2c7d6751e9e28f4c4b5fec75e6906",
+          "sha1": "7659122f0ef9030684714aa63c3406310e08a7e7",
+          "md5": "1e694ad4c55932676fbbd7f48466a592"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.compose",
+          "module": "compose-bom",
+          "version": {
+            "requires": "2026.09.00"
+          },
+          "attributes": {
+            "org.gradle.category": "platform"
+          }
+        },
+        {
+          "group": "androidx.compose.foundation",
+          "module": "foundation"
+        },
+        {
+          "group": "io.github.raincoat-ui",
+          "module": "tokens",
+          "version": {
+            "requires": "1.0.1"
+          }
+        },
+        {
+          "group": "io.github.raincoat-ui",
+          "module": "theme-base",
+          "version": {
+            "requires": "1.0.1"
+          }
+        },
+        {
+          "group": "androidx.compose.runtime",
+          "module": "runtime"
+        },
+        {
+          "group": "androidx.compose.ui",
+          "module": "ui"
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.4.21"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "ui-1.0.1.aar",
+          "url": "ui-1.0.1.aar",
+          "size": 305325,
+          "sha512": "6b1b37f5996f054e9b988527ef668424393242b4006ce17eb265fea95efb8daa8e08482e6d8637d43673b8ee03d5904b8a404796c129318d28d78f3ee022edac",
+          "sha256": "98de0808bdfcecd24b0db3c035e9803ddda2c7d6751e9e28f4c4b5fec75e6906",
+          "sha1": "7659122f0ef9030684714aa63c3406310e08a7e7",
+          "md5": "1e694ad4c55932676fbbd7f48466a592"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "ui-1.0.1-sources.jar",
+          "url": "ui-1.0.1-sources.jar",
+          "size": 51405,
+          "sha512": "b7bcd4444669230c2b2aea31ff2308feb90eb1be55e851e42ee79fc4f26122094051878612c58d1da4438c2e8ea537881e5b830f895b1aafb66183551bed610e",
+          "sha256": "1f8f1bb4b61b25443f269ecdef7a35c051dfa1fed39a385af9dbd6b93ed95b99",
+          "sha1": "297591d807b9a959ed46caf2047b35ec46fe1511",
+          "md5": "413fba86011c09e0efc1e60537ed5487"
+        }
+      ]
+    }
+  ]
+}
