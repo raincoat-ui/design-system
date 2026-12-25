@@ -81,7 +81,7 @@ Raincoat in awesome-design-systems.
 
 ## Capabilities and Constraints
 
-- **Today (1.0.0; milestone 5 complete):** the token source with its linter and
+- **Today (1.0.1; milestone 5 complete):** the token source with its linter and
   contrast checker; the generated web theme stylesheet, Swift package, and Kotlin modules; and
   the seven v1 components on all three platforms, published to all three registries and tested
   in the reference apps from each of them. Two themes, the base and Ink: a theme is a directory
