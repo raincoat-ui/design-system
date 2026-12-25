@@ -32,16 +32,21 @@ import {
   colorCell,
   dimension,
   draws,
+  frameTables,
   list,
   MODE_LABEL,
   opacity,
   readable,
   shadowCell,
+  stage,
   swatch,
   table,
   tokenName,
 } from "./markdown.mjs";
 import { buttonRow } from "./renditions/button.mjs";
+import { field, styles as inputStyles } from "./renditions/input.mjs";
+import { row, styles as tabsStyles } from "./renditions/tabs.mjs";
+import { toast, styles as toastStyles } from "./renditions/toast.mjs";
 
 const scriptsDir = dirname(fileURLToPath(import.meta.url));
 const appRoot = resolve(scriptsDir, "..");
@@ -220,20 +225,33 @@ is recorded with its reason in the token source.
 // ---------------------------------------------------------------------------------------------
 // Foundations: typography, spacing and shape, motion
 
-const SAMPLE = "Thiết kế rõ ràng · 清晰的设计 · 明快なデザイン · 명확한 디자인";
-const typeStyles = tokensWhere((t) => t.tier === "semantic" && isType(t, "typography")).map((t) => {
+const SAMPLE = [
+  ["vi", "Thiết kế rõ ràng"],
+  ["zh-Hans", "清晰的设计"],
+  ["ja", "明快なデザイン"],
+  ["ko", "명확한 디자인"],
+]
+  .map(([lang, text]) => `<span lang="${lang}">${text}</span>`)
+  .join(" · ");
+const typeTokens = tokensWhere((t) => t.tier === "semantic" && isType(t, "typography"));
+const typeStyles = typeTokens.map((t) => {
   const v = resolveToken(t.id, base);
-  const family = [].concat(v.fontFamily).join(", ");
-  const style = `font-family:${family};font-size:${v.fontSize.value}${v.fontSize.unit};font-weight:${v.fontWeight};line-height:${v.lineHeight}`;
   return [
     tokenName(t),
     t.description,
     dimension(v.fontSize),
     String(v.fontWeight),
     String(v.lineHeight),
-    `<span style="${style.replaceAll('"', "'")}">${SAMPLE}</span>`,
   ];
 });
+const typeSamples = typeTokens
+  .map((t) => {
+    const v = resolveToken(t.id, base);
+    const family = [].concat(v.fontFamily).join(", ");
+    const style = `font-family:${family};font-size:${v.fontSize.value}${v.fontSize.unit};font-weight:${v.fontWeight};line-height:${v.lineHeight}`;
+    return `<li><code>${t.id}</code><p style="${style.replaceAll('"', "'")}">${SAMPLE}</p></li>`;
+  })
+  .join("");
 const families = tokensWhere((t) => t.tier === "primitive" && isType(t, "fontFamily")).map((t) => [
   tokenName(t),
   [].concat(resolveToken(t.id, base)).join(", "),
@@ -253,10 +271,12 @@ height together.
 
 ## Styles
 
-${table(["Token", "Use", "Size", "Weight", "Line height", "Sample"], typeStyles)}
+<ul class="rc-samples not-content" role="list">${typeSamples}</ul>
 
 The samples use the fonts available in your browser. The bundled typefaces arrive with the web
 package.
+
+${table(["Token", "Use", "Size", "Weight", "Line height"], typeStyles)}
 
 ## Families
 
@@ -328,6 +348,8 @@ page(
     order: 4,
   },
   `
+The spacing scale, corner radii, shadows, control heights, panel widths, and border widths.
+
 ## Spacing
 
 One scale, in steps of 4px. It is locked: themes cannot change it, so layouts stay aligned
@@ -464,7 +486,7 @@ const themeSections = themes.map((theme) => {
         .replace(/^## /gm, "### ");
   const plates = MODES.map(
     (mode) =>
-      `<figure class="rc-plate"><figcaption>${MODE_LABEL[mode]}</figcaption><div class="rc-stage rc-themed" data-rc-theme="${theme.id}" data-theme="${mode}">${themeButtons}</div></figure>`,
+      `<figure class="rc-plate not-content"><figcaption>${MODE_LABEL[mode]}</figcaption><div class="rc-stage rc-themed" data-rc-theme="${theme.id}" data-theme="${mode}">${themeButtons}</div></figure>`,
   ).join("\n");
   return `## ${theme.meta.name}
 
@@ -490,8 +512,38 @@ ${
 
 ${plates}
 
-${brand}`;
+${frameTables(brand)}`;
 });
+
+// The home page shows one screen under every theme. A theme other than the base takes its own
+// stylesheet, which reads the mode on the plate itself, so each plate is drawn in both modes and
+// site.css shows the one the page is in.
+const screen = [
+  row(["Address", "Payment", "Review"]),
+  field({ state: "rest", label: "Full name", value: "Ana Lima" }),
+  field({
+    state: "rest",
+    label: "Email",
+    description: "We send the receipt here.",
+    placeholder: "name@example.com",
+  }),
+  `<div class="rc-themes-actions"><span class="rc-button" data-variant="secondary">Cancel</span><span class="rc-button" data-variant="primary">Save address</span></div>`,
+  toast("Address deleted", "Undo"),
+].join("");
+const homePlates = themes
+  .flatMap((theme) =>
+    ["light", "dark"].map(
+      (mode) =>
+        `<figure class="rc-plate" data-mode="${mode}"><figcaption>${theme.meta.name}</figcaption><div class="rc-stage rc-themed" data-rc-theme="${theme.id}" data-theme="${mode}">${screen}</div></figure>`,
+    ),
+  )
+  .join("");
+const generatedDir = join(appRoot, "src/generated");
+mkdirSync(generatedDir, { recursive: true });
+writeFileSync(
+  join(generatedDir, "themes.html"),
+  `<style>\n${[themeStyles, tabsStyles, inputStyles, toastStyles].join("\n")}\n</style>\n<div class="rc-themes not-content">${homePlates}</div>\n`,
+);
 
 page(
   "foundations/themes.md",
@@ -501,10 +553,13 @@ page(
     order: 6,
   },
   `
-A theme is a directory of overrides on top of the base token source. It may change the brand and
-neutral ramps, the color each role takes in each mode, font families and weights, radii, the
-shadows of raised surfaces and overlays, and the outline of a card. It cannot change spacing,
-sizes, touch targets, focus rules, or contrast minimums, and it cannot add or remove a token.
+A theme is a directory of overrides on top of the base token source.
+
+It may change the brand and neutral ramps, the color each role takes in each mode, font families
+and weights, radii, the shadows of raised surfaces and overlays, and the outline of a card. It
+cannot change spacing, sizes, touch targets, focus rules, or contrast minimums, and it cannot add
+or remove a token.
+
 Each theme is a package of its own on every platform, so an app installs only its own. To add
 one, see [Add a theme](/design-system/contributing/add-a-theme/).
 
@@ -763,10 +818,12 @@ async function componentPage(spec, order) {
     );
   const guidelinesFile = `specs/components/${spec.id}/guidelines.md`;
   const guidelines = existsSync(join(repoRoot, guidelinesFile))
-    ? demoteHeadings(
-        repositoryLinks(
-          readFileSync(join(repoRoot, guidelinesFile), "utf8").replace(/^# .+\n+/, ""),
-          guidelinesFile,
+    ? frameTables(
+        demoteHeadings(
+          repositoryLinks(
+            readFileSync(join(repoRoot, guidelinesFile), "utf8").replace(/^# .+\n+/, ""),
+            guidelinesFile,
+          ),
         ),
       )
     : undefined;
@@ -778,11 +835,16 @@ async function componentPage(spec, order) {
     t.description,
   ]);
 
+  const note = renditions?.note && `:::note[About the renditions]\n${renditions.note.trim()}\n:::`;
+  // The first section with renditions says what they are.
+  const renditionSections = (renditions?.sections ?? []).map(({ heading, body }, index) =>
+    [`## ${heading}`, index === 0 && note, body.trim()].filter(Boolean).join("\n\n"),
+  );
   const sections = [
     `## Properties\n\n${propertySections.join("\n\n")}`,
     contentRows.length > 0 &&
       `## Content\n\n${table(["Content", "Description", "Required"], contentRows)}`,
-    ...(renditions?.sections ?? []).map(({ heading, body }) => `## ${heading}\n\n${body.trim()}`),
+    ...renditionSections,
     `## States\n\n${table(["State", "Description"], stateRows)}`,
     `## Anatomy\n\n${table(["Part", "Description", "Tokens"], anatomyRows)}`,
     `## Accessibility\n\n${table(["Requirement", "Detail"], accessibilityRows)}`,
@@ -796,7 +858,10 @@ async function componentPage(spec, order) {
         tokenRows,
       )}`,
   ].filter(Boolean);
-  const note = renditions?.note && `:::note[About the renditions]\n${renditions.note.trim()}\n:::`;
+  // The page opens with the component itself, in the color mode the page is in.
+  const lead =
+    renditions?.lead &&
+    `<figure class="rc-plate rc-lead not-content">${stage(renditions.lead)}<figcaption>A static rendition, in the color mode of this page. The other modes are <a href="#in-every-color-mode">below</a>.</figcaption></figure>`;
   const styles = renditions?.styles && `<style>\n${renditions.styles.trim()}\n</style>`;
 
   page(
@@ -804,10 +869,10 @@ async function componentPage(spec, order) {
     { title: spec.name, description: spec.summary, order },
     [
       spec.summary,
+      styles,
+      lead,
       `Spec version ${spec.specVersion}, proposed in ${proposedIn}.${generated}`,
       `${implementedIn(spec)} The [parity matrix](${PARITY_PAGE}) shows every component on every platform.`,
-      note,
-      styles,
       ...sections,
     ]
       .filter(Boolean)
@@ -818,8 +883,7 @@ async function componentPage(spec, order) {
 for (const [index, spec] of specs.entries()) await componentPage(spec, index + 1);
 
 const parityRows = specs.map((spec) => [
-  `[${spec.name}](/design-system/components/${spec.id}/)`,
-  spec.group,
+  `[${spec.name}](/design-system/components/${spec.id}/)<br><span class="rc-secondary">${spec.group}</span>`,
   ...PLATFORMS.map(({ id }) => {
     const implementation = implementationOf(spec, id);
     if (!implementation) return "Not yet";
@@ -845,7 +909,7 @@ when the site is built, never written by hand.
 
 ${complete} of ${specs.length} ${specs.length === 1 ? "component" : "components"} ${complete === 1 ? "is" : "are"} implemented on all three platforms.
 
-${table(["Component", "Group", ...PLATFORMS.map(({ label }) => label)], parityRows)}
+${table(["Component, and its group", ...PLATFORMS.map(({ label }) => label)], parityRows)}
 
 A cell names the component as that platform's code calls it, and links to its source file. It
 does so when the spec lists the file under ${code("implementations")} and the file exists;
@@ -869,7 +933,7 @@ function importDocument(source, destination, { order, title } = {}) {
   page(
     destination,
     { title: title ?? heading?.[1] ?? source, order },
-    repositoryLinks(text, source),
+    frameTables(repositoryLinks(text, source)),
   );
 }
 

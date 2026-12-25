@@ -52,16 +52,12 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -71,30 +67,36 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
-import io.github.raincoatui.tokens.ButtonSize
 import io.github.raincoatui.tokens.ButtonVariant
 import io.github.raincoatui.tokens.DialogSize
 import io.github.raincoatui.tokens.HeadingVariant
 import io.github.raincoatui.tokens.SheetEdge
 import io.github.raincoatui.tokens.TextVariant
 import io.github.raincoatui.tokens.TokenEasing
+import io.github.raincoatui.tokens.TokenTextStyle
 import io.github.raincoatui.ui.LocalRaincoatTokens
 import io.github.raincoatui.ui.raincoatShadow
 import io.github.raincoatui.ui.toColor
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /**
  * A dialog: a panel centered over a scrim, for a short task that must be finished or abandoned
@@ -527,7 +529,16 @@ private fun ModalPanel(
         var headerHeight by remember { mutableIntStateOf(0) }
         var footerHeight by remember { mutableIntStateOf(0) }
         val bodyLine = with(density) { (look.description.size * look.description.lineHeight).sp.toPx() }
-        val bodySpace = with(density) { (look.halfGap + if (actions != null) look.halfGap else look.padding).dp.roundToPx() }
+        // The header and the body share the gap between them. The touch target of a close button is
+        // taller than the title's line, and the header takes as much of the gap as it needs: over
+        // the body, a touch would scroll the body.
+        val titleLine = with(density) { (look.title.size * look.title.lineHeight).sp.toDp() }
+        val besideTarget = (LocalViewConfiguration.current.minimumTouchTargetSize.height - titleLine) / 2
+        val spaceBelowHeader =
+            if (heading.closeLabel == null) look.halfGap.dp else besideTarget.coerceIn(look.halfGap.dp, look.gap.dp)
+        val spaceAboveBody = look.gap.dp - spaceBelowHeader
+        val spaceBelowBody = (if (actions != null) look.halfGap else look.padding).dp
+        val bodySpace = with(density) { (spaceAboveBody + spaceBelowBody).roundToPx() }
         val available = if (constraints.hasBoundedHeight) constraints.maxHeight else Int.MAX_VALUE
         val scrolling = DialogScrolling.of(available, headerHeight, footerHeight, bodyLine, bodySpace, content != null)
         val bodyScroll = rememberScrollState()
@@ -539,6 +550,7 @@ private fun ModalPanel(
                 isLast = content == null && actions == null,
                 divider = divider,
                 onClose = onClose,
+                spaceBelow = spaceBelowHeader,
                 modifier = Modifier.onSizeChanged { headerHeight = it.height },
             )
         }
@@ -558,6 +570,7 @@ private fun ModalPanel(
                 if (content != null) {
                     DialogBody(
                         look = look,
+                        spaceAbove = spaceAboveBody,
                         isLast = actions == null,
                         content = content,
                         modifier = Modifier.weight(1f, fill = false).verticalScroll(bodyScroll),
@@ -567,7 +580,7 @@ private fun ModalPanel(
             }
             DialogScrolling.Whole -> Column(Modifier.verticalScroll(wholeScroll)) {
                 header(false)
-                if (content != null) DialogBody(look, isLast = actions == null, content = content)
+                if (content != null) DialogBody(look, spaceAboveBody, isLast = actions == null, content = content)
                 footer(false)
             }
         }
@@ -622,6 +635,7 @@ private fun DialogHeader(
     isLast: Boolean,
     divider: Boolean,
     onClose: () -> Unit,
+    spaceBelow: Dp,
     modifier: Modifier,
 ) {
     Row(
@@ -632,7 +646,7 @@ private fun DialogHeader(
                 start = look.padding.dp,
                 end = look.padding.dp,
                 top = look.padding.dp,
-                bottom = (if (isLast) look.padding else look.halfGap).dp,
+                bottom = if (isLast) look.padding.dp else spaceBelow,
             ),
         horizontalArrangement = Arrangement.spacedBy(look.gap.dp),
         verticalAlignment = Alignment.Top,
@@ -642,15 +656,27 @@ private fun DialogHeader(
             if (heading.description != null) RaincoatText(heading.description, variant = TextVariant.BodyMd)
         }
         if (heading.closeLabel != null) {
-            val ghost = LocalRaincoatTokens.current.button.ghost.fg.toColor()
-            val cross = remember(ghost) { DialogCross(ghost) }
-            RaincoatButton(
-                icon = cross,
-                contentDescription = heading.closeLabel,
-                onClick = onClose,
-                variant = ButtonVariant.Ghost,
-                size = ButtonSize.Sm,
-            )
+            CloseButton(heading.closeLabel, onClick = onClose, modifier = Modifier.inLineWith(look.title))
+        }
+    }
+}
+
+/**
+ * Puts the close button in line with the title and with the content below: its cross is centered
+ * on the title's first line, and ends where the content does. The button around the cross reaches
+ * out of that place, so it does not make the header taller.
+ */
+@Composable
+private fun Modifier.inLineWith(title: TokenTextStyle): Modifier {
+    val button = LocalRaincoatTokens.current.button
+    return layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val line = ceil(title.lineHeight * title.size.sp.toPx()).toInt()
+        // The same space around the icon as in the Button, and the space inside the icon.
+        val aroundIcon = (button.height.sm.dp.roundToPx() - button.iconSize.sm.dp.roundToPx()) / 2
+        val outside = aroundIcon + (button.iconSize.sm.sp.toPx() * CloseCross.INSET).roundToInt()
+        layout(maxOf(0, placeable.width - outside), line) {
+            placeable.placeRelative(0, (line - placeable.height) / 2)
         }
     }
 }
@@ -659,6 +685,7 @@ private fun DialogHeader(
 @Composable
 private fun DialogBody(
     look: DialogAppearance,
+    spaceAbove: Dp,
     isLast: Boolean,
     content: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -669,7 +696,7 @@ private fun DialogBody(
             .padding(
                 start = look.padding.dp,
                 end = look.padding.dp,
-                top = look.halfGap.dp,
+                top = spaceAbove,
                 bottom = (if (isLast) look.padding else look.halfGap).dp,
             ),
     ) {
@@ -714,17 +741,5 @@ private fun DialogFooter(
                 placeable?.placeRelative(x, y)
             }
         }
-    }
-}
-
-/** The cross of the close button, in the ghost button's color. */
-private class DialogCross(private val color: Color) : Painter() {
-    override val intrinsicSize: Size = Size.Unspecified
-
-    override fun DrawScope.onDraw() {
-        val inset = size.minDimension / 4
-        val stroke = size.minDimension / 8
-        drawLine(color, Offset(inset, inset), Offset(size.width - inset, size.height - inset), stroke, StrokeCap.Round)
-        drawLine(color, Offset(size.width - inset, inset), Offset(inset, size.height - inset), stroke, StrokeCap.Round)
     }
 }

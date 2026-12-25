@@ -590,17 +590,40 @@
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let closeLabel = heading.closeLabel {
-                    RaincoatButton(
-                        icon: Image(systemName: "xmark"), accessibilityLabel: closeLabel,
-                        variant: .ghost, size: .sm, action: close
-                    )
-                    // Escape on a hardware keyboard closes the dialog, as the button does.
-                    .keyboardShortcut(.cancelAction)
+                    DialogCloseButton(label: closeLabel, title: look.title, action: close)
                 }
             }
             .padding(.horizontal, look.padding)
             .padding(.top, look.padding)
             .padding(.bottom, isLast ? look.padding : look.halfGap)
+        }
+    }
+
+    /// The close button at the end of the header, in line with the title and with the content below:
+    /// its cross is centered on the title's first line, and ends where the content does. The
+    /// button around the cross reaches out of that place, so it does not make the header taller.
+    private struct DialogCloseButton: View {
+        let label: Text
+        let title: TokenTextStyle
+        let action: () -> Void
+
+        @Tokens private var tokens
+        @TextScale(relativeTo: .title3) private var title3
+        @TextScale(relativeTo: .headline) private var headline
+        @TextScale(relativeTo: .body) private var textScale
+
+        var body: some View {
+            // As the title itself grows, in heading-md.
+            let titleScale = TypographyChoice.heading(.headingMd, .standard)
+                .scale(TextScales(title3: title3, headline: headline), headings: tokens.type.heading)
+            let button = tokens.button
+            let aroundIcon = (button.height.sm - button.iconSize.sm) / 2
+
+            CloseButton(label: label, action: action)
+                // Escape on a hardware keyboard closes the dialog, as the button does.
+                .keyboardShortcut(.cancelAction)
+                .frame(height: title.resolved(scale: titleScale).lineHeight)
+                .padding(.trailing, -(aroundIcon + CloseCross.inset(size: button.iconSize.sm * textScale)))
         }
     }
 

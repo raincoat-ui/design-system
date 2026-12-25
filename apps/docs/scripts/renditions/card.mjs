@@ -19,17 +19,19 @@ const card = ({ state = "rest", title, body, media = false, action }) =>
       : ""
   }</div>`;
 
+const album = card({
+  title: "Summer trip",
+  body: "48 photos, shared with 3 people",
+  media: true,
+  action: "Open album",
+});
+
 const specimens = [
   card({ title: "At rest", body: "As a static card" }),
   card({ state: "hover", title: "Hovered", body: "The outline steps to strong" }),
   card({ state: "pressed", title: "Pressed", body: "The fill changes too" }),
   card({ state: "focus", title: "Keyboard focus", body: "The ring is around the whole card" }),
-  card({
-    title: "Summer trip",
-    body: "48 photos, shared with 3 people",
-    media: true,
-    action: "Open album",
-  }),
+  album,
 ].join("");
 
 const styles = `
@@ -101,10 +103,11 @@ const styles = `
 
 /**
  * @param {{spec: object}} _context
- * @returns {{note: string, sections: {heading: string, body: string}[], styles: string}}
+ * @returns {{lead: string, note: string, sections: {heading: string, body: string}[], styles: string}}
  */
 export default function renditions(_context) {
   return {
+    lead: `${album}${card({ title: "Winter walks", body: "12 photos, only on this phone" })}`,
     note: `The panels under "In every color mode" are static renditions, not the component: each
 interactive card is drawn in one state, and nothing in them can be activated. They are styled
 only with the custom properties of the generated theme stylesheet, and each panel selects its

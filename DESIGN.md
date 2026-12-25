@@ -294,10 +294,19 @@ Plain, flat, firm: a filled block or an outlined one, never a pill.
 Ruled, untinted boxes: 1px Hairline outline, 2px corner, transparent fill, 16px / 20px padding, 600 title. Caution notes take the ink outline; danger notes take the red outline and red title. Variant shows in outline and title only.
 
 ### Specification tables
-Small text, tabular figures, no fills and no zebra striping: an ink rule (`color.border.strong`) under the head row, 1px hairlines between rows, 10px vertical cell padding, values in mono that do not wrap.
+Small text, tabular figures, no fills and no zebra striping: an ink rule (`color.border.strong`) under the head row, heads aligned to the bottom of their row, 1px hairlines between rows, 10px vertical cell padding, values in mono that do not wrap. Every table is as wide as the reading column.
+
+Where the column is narrower than 34rem, a table of three columns or more with a long cell is **stacked**: each row becomes a block between hairlines, its first cell on top at 600 weight, and every other cell beside its column's name, which is set in Gray 3 on a 6.25rem measure. Any other table keeps its columns and scrolls sideways when they do not fit. The site's generator decides which (`apps/docs/scripts/markdown.mjs`).
 
 ### Specimen plates
-A component shown in a framed panel that sets its own `data-theme` and `data-density`: canvas fill, 1px `color.border.default` frame, 2px corner, 32px / 24px padding, 12px between specimens. Every value comes from the theme's custom properties, so one plate per mode shows the component in all four. On the Themes page each plate also sets `data-rc-theme` and is styled by that theme's own stylesheet, scoped to it (and the fonts the theme carries); its color mode is a 600-weight small caption in Gray 2 directly above it, 0.5rem from the plate and 1.25rem from the plate before.
+A component shown in a framed panel that sets its own `data-theme` and `data-density`: canvas fill, 1px `color.border.default` frame, 2px corner, 32px / 24px padding, 12px between specimens. Every value comes from the theme's custom properties, so one plate per mode shows the component in all four. On the Themes page each plate also sets `data-rc-theme` and is styled by that theme's own stylesheet, scoped to it (and the fonts the theme carries); its color mode is a 600-weight small caption in Gray 2 directly above it, 0.5rem from the plate and 1.25rem from the plate before, and its five buttons stand 8px apart, so that they fit on one line.
+
+A component's page opens with one plate right after the lede, in the color mode of the page: 48px / 24px padding, the specimen centered, and a regular-weight small caption in Gray 3 under it that says it is a rendition and links to the other modes. The Dialog's has no padding: the plate itself is the window, filled by the scrim.
+
+The home page shows one screen (tabs, two fields, their buttons, and a toast) on a plate for each theme, side by side on the two columns of the principles, in the color mode of the page.
+
+### Type samples
+Each text style at its own size across the full reading column, under its token's name in mono at 0.75rem, with a hairline after each. The sample is one phrase in Vietnamese, Chinese, Japanese, and Korean, each marked with its language.
 
 ### Token swatches and ramps
 20px swatches and 56px ramp chips with a 2px corner and a faint currentColor outline; scale bars in ink with the 2px corner. Inside token tables a swatch cell stays on one line: a 1rem swatch, the hex in mono at 0.75rem, and 0.75rem end padding, so the description column keeps its width. A translucent color (the scrim) is drawn over 1px hatching in the text color at -45°, every 4px, which shows through it as far as the color allows, and its hex is followed by its opacity: "#000000 at 40%". Hatching, not a checkerboard, because it is ruled like everything else.

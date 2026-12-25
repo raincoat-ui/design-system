@@ -28,7 +28,7 @@ const column = (specimens) => `<div class="rc-type-column">${specimens.join("")}
 
 /**
  * @param {{spec: object}} context
- * @returns {{note: string, sections: {heading: string, body: string}[], styles: string}}
+ * @returns {{lead: string, note: string, sections: {heading: string, body: string}[], styles: string}}
  */
 export default function renditions({ spec }) {
   const headings = Object.keys(spec.parts.heading.properties.variant.values);
@@ -47,6 +47,7 @@ export default function renditions({ spec }) {
   ]);
 
   return {
+    lead: modes,
     note: `The text on this page under "Text styles" and "In every color mode" is a static
 rendition, not the component. Each line is styled only with the custom properties of the
 generated theme stylesheet, and each panel under "In every color mode" selects its mode with a

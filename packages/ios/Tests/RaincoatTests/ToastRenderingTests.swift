@@ -219,6 +219,39 @@
         }
 
         @MainActor
+        @Test(arguments: [LayoutDirection.leftToRight, .rightToLeft])
+        func anActionBelowTheMessageEndsUnderTheCross(direction: LayoutDirection) throws {
+            let set = tokens()
+            let toast = set.toast
+            let drawing = try Drawing(
+                RaincoatToast(longMessage, action: undo, closeLabel: "Close")
+                    .environment(\.layoutDirection, direction),
+                width: 360
+            )
+            let edge = Int(toast.border.width)
+            let row = edge + Int(toast.paddingBlock) + Int(set.button.height.sm)
+            /// The columns with something drawn on the fill, in some rows.
+            func inked(_ rows: Range<Int>) -> [Int] {
+                (edge + 1..<drawing.width - edge - 1).filter { x in
+                    rows.contains { y in !drawing.has(toast.bg, at: x, y) }
+                }
+            }
+            // The first row ends with the cross, and the last one is the action alone.
+            let firstRow = inked(edge + 1..<row)
+            let lastRow = inked(drawing.height - row..<drawing.height - edge - 1)
+            let action = try #require(lastRow.first), actionEnd = try #require(lastRow.last)
+            if direction == .leftToRight {
+                #expect(action > drawing.width / 2, "at the end: \(action)")
+                let crossEnd = try #require(firstRow.last)
+                #expect(abs(actionEnd - crossEnd) <= 3, "\(actionEnd) under \(crossEnd)")
+            } else {
+                #expect(actionEnd < drawing.width / 2, "at the end: \(actionEnd)")
+                let crossEnd = try #require(firstRow.first)
+                #expect(abs(action - crossEnd) <= 3, "\(action) under \(crossEnd)")
+            }
+        }
+
+        @MainActor
         @Test func aToastIsNeverWiderThanThePanelWidth() throws {
             let toast = tokens().toast
             let drawing = try Drawing(RaincoatToast(longMessage + " " + longMessage), width: 2000)

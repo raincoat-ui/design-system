@@ -16,9 +16,7 @@ import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,12 +47,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.AccessibilityManager
 import androidx.compose.ui.platform.LocalAccessibilityManager
@@ -432,7 +424,8 @@ private fun ToastLayout(
     val swipeState = rememberDraggableState { delta -> swipe = maxOf(0f, swipe + delta) }
     val closeAfter = with(density) { button.targetMinimum.dp.toPx() }
 
-    Row(
+    ToastParts(
+        gap = toast.gap.dp,
         modifier = modifier
             .widthIn(max = toast.maxWidth.dp)
             .offset { IntOffset(0, swipe.roundToInt()) }
@@ -464,98 +457,67 @@ private fun ToastLayout(
                 horizontal = (toast.paddingInline + toast.border.width).dp,
                 vertical = (toast.paddingBlock + toast.border.width).dp,
             ),
-        horizontalArrangement = Arrangement.spacedBy(toast.gap.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        MessageAndAction(
-            gap = toast.gap.dp,
-            modifier = Modifier.weight(1f, fill = false),
-            message = {
-                BasicText(
-                    // Composed (NFC), as all read-only text is.
-                    text = rememberComposedForDisplay(message),
-                    // Announced politely, after whatever TalkBack is saying.
-                    modifier = Modifier
-                        .semantics { if (announced) liveRegion = LiveRegionMode.Polite }
-                        .padding(vertical = messageInset),
-                    style = style,
-                    color = { fg },
-                )
-            },
-            action = actionLabel?.let { label ->
-                {
-                    RaincoatButton(
-                        label,
-                        onClick = onAction,
-                        variant = ButtonVariant.Ghost,
-                        size = ButtonSize.Sm,
-                    )
-                }
-            },
-        )
-        if (closeLabel != null) {
-            val cross = remember(button.ghost.fg) { ToastCross(button.ghost.fg.toColor()) }
-            RaincoatButton(
-                icon = cross,
-                contentDescription = closeLabel,
-                onClick = onClose,
-                variant = ButtonVariant.Ghost,
-                size = ButtonSize.Sm,
+        message = {
+            BasicText(
+                // Composed (NFC), as all read-only text is.
+                text = rememberComposedForDisplay(message),
+                // Announced politely, after whatever TalkBack is saying.
+                modifier = Modifier
+                    .semantics { if (announced) liveRegion = LiveRegionMode.Polite }
+                    .padding(vertical = messageInset),
+                style = style,
+                color = { fg },
             )
-        }
-    }
+        },
+        action = actionLabel?.let { label ->
+            { RaincoatButton(label, onClick = onAction, variant = ButtonVariant.Ghost, size = ButtonSize.Sm) }
+        },
+        close = closeLabel?.let { label -> { CloseButton(label, onClick = onClose) } },
+    )
 }
 
 /**
- * The message, and the action after it while the two fit on one line. When they do not, the
- * message takes the whole width and the action moves below it, at the end.
+ * The message, the action, and the close button, on one line while they fit. When they do not, the
+ * message wraps beside the close button, and the action moves below both, at the end.
  */
 @Composable
-private fun MessageAndAction(
+private fun ToastParts(
     gap: Dp,
     modifier: Modifier,
     message: @Composable () -> Unit,
     action: (@Composable () -> Unit)?,
+    close: (@Composable () -> Unit)?,
 ) {
-    Layout(contents = listOf(message, action ?: {}), modifier = modifier) { (messages, actions), constraints ->
+    Layout(contents = listOf(message, action ?: {}, close ?: {}), modifier = modifier) { measurables, constraints ->
+        val (messages, actions, closes) = measurables
         val space = gap.roundToPx()
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val actionPlaceable = actions.firstOrNull()?.measure(loose)
-        val actionWidth = actionPlaceable?.let { it.width + space } ?: 0
+        val closePlaceable = closes.firstOrNull()?.measure(loose)
+        val besideAction = actionPlaceable?.let { it.width + space } ?: 0
+        val besideClose = closePlaceable?.let { it.width + space } ?: 0
         val text = messages.first()
-        val oneLine = text.maxIntrinsicWidth(Constraints.Infinity) + actionWidth <= constraints.maxWidth
-        if (oneLine) {
-            val messagePlaceable = text.measure(loose.copy(maxWidth = constraints.maxWidth - actionWidth))
-            val width = messagePlaceable.width + actionWidth
-            val height = maxOf(messagePlaceable.height, actionPlaceable?.height ?: 0)
+        val available = maxOf(0, constraints.maxWidth - besideClose)
+        val oneLine = text.maxIntrinsicWidth(Constraints.Infinity) + besideAction <= available
+        if (oneLine || actionPlaceable == null) {
+            val messagePlaceable = text.measure(loose.copy(maxWidth = available - besideAction))
+            val width = maxOf(constraints.minWidth, messagePlaceable.width + besideAction + besideClose)
+            val height = maxOf(messagePlaceable.height, actionPlaceable?.height ?: 0, closePlaceable?.height ?: 0)
             layout(width, height) {
                 messagePlaceable.placeRelative(0, 0)
-                actionPlaceable?.placeRelative(messagePlaceable.width + space, 0)
+                actionPlaceable?.let { it.placeRelative(width - besideClose - it.width, 0) }
+                closePlaceable?.let { it.placeRelative(width - it.width, 0) }
             }
         } else {
-            val messagePlaceable = text.measure(loose)
+            val messagePlaceable = text.measure(loose.copy(maxWidth = available))
             val width = constraints.maxWidth
-            val below = actionPlaceable?.let { it.height + space } ?: 0
-            layout(width, messagePlaceable.height + below) {
+            val firstRow = maxOf(messagePlaceable.height, closePlaceable?.height ?: 0)
+            layout(width, firstRow + space + actionPlaceable.height) {
                 messagePlaceable.placeRelative(0, 0)
-                actionPlaceable?.placeRelative(width - actionPlaceable.width, messagePlaceable.height + space)
+                actionPlaceable.placeRelative(width - actionPlaceable.width, firstRow + space)
+                closePlaceable?.let { it.placeRelative(width - it.width, 0) }
             }
         }
-    }
-}
-
-/**
- * The cross of the close button, drawn here rather than taken from an icon set, with the stroke
- * of the Button's spinner. The Button tints it with its own color.
- */
-private class ToastCross(private val color: Color) : Painter() {
-    override val intrinsicSize: Size = Size.Unspecified
-
-    override fun DrawScope.onDraw() {
-        val stroke = size.minDimension / 8
-        val inset = size.minDimension / 4
-        drawLine(color, Offset(inset, inset), Offset(size.width - inset, size.height - inset), stroke, StrokeCap.Round)
-        drawLine(color, Offset(size.width - inset, inset), Offset(inset, size.height - inset), stroke, StrokeCap.Round)
     }
 }
 

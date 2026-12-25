@@ -454,6 +454,55 @@ export function describeDialog(environment: string) {
         await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
       });
 
+      /** Where the title's first line, the content, and the cross of the close button are. */
+      function closeMark(element: HTMLElement) {
+        const header = section(element, "header");
+        const style = computed(header);
+        const title = header.querySelector("h2") as Element;
+        const mark = rect(header.querySelector('[data-slot="dialog-close-button"] svg') as Element);
+        // The strokes end 4.5 of the icon's 24 units inside it.
+        const inside = mark.width * (4.5 / 24);
+        return {
+          line: rect(title).top + pixels(computed(title).lineHeight) / 2,
+          contentStart: rect(header).left + pixels(style.paddingLeft),
+          contentEnd: rect(header).right - pixels(style.paddingRight),
+          middle: mark.top + mark.height / 2,
+          crossStart: mark.left + inside,
+          crossEnd: mark.right - inside,
+          height: rect(header).height - pixels(style.paddingTop) - pixels(style.paddingBottom),
+          title: rect(title).height,
+        };
+      }
+
+      test.each(DENSITIES)(
+        "the cross is centered on the title's first line and ends where the content does, at %s density",
+        async (density) => {
+          onRoot({ density });
+          const { element } = await open(
+            <RenameDialog footer={false} description={false} closeLabel="Close" />,
+          );
+          const at = closeMark(element);
+          expect(at.middle).toBeCloseTo(at.line, 0);
+          expect(at.crossEnd).toBeCloseTo(at.contentEnd, 0);
+          // The button does not make the header taller than its title.
+          expect(at.height).toBeCloseTo(at.title + number("dialog.border.width"), 0);
+        },
+      );
+
+      test("in right-to-left, the cross ends at the left edge of the content", async () => {
+        onRoot({ dir: "rtl" });
+        const { element } = await open(<RenameDialog footer={false} closeLabel="Close" />);
+        const at = closeMark(element);
+        expect(at.crossStart).toBeCloseTo(at.contentStart, 0);
+      });
+
+      test("at twice the text size, the cross is still centered on the title's first line", async () => {
+        document.documentElement.style.fontSize = "200%";
+        const { element } = await open(<RenameDialog footer={false} closeLabel="Close" />);
+        const at = closeMark(element);
+        expect(Math.abs(at.middle - at.line)).toBeLessThanOrEqual(1);
+      });
+
       test("there is no close button without a close label", async () => {
         const { element } = await open(<RenameDialog />);
         expect(element.querySelector('[data-slot="dialog-close-button"]')).toBeNull();

@@ -9,6 +9,7 @@
 // color, size, and duration comes from a Raincoat token.
 import { Toast as RadixToast, VisuallyHidden } from "radix-ui";
 import * as React from "react";
+import { CloseCross } from "../../lib/close-cross.js";
 import { ToastRegionContext } from "../../lib/toast-region.js";
 import { cn } from "../../lib/utils.js";
 import { Button } from "./button.js";
@@ -55,8 +56,8 @@ type ToastOptions =
 
 const toastClasses = [
   // Container: a raised surface with an ink outline, as wide as its content up to the panel
-  // width. The action and close button follow the message on its first line.
-  "pointer-events-auto relative box-border m-0 flex max-w-(--rc-toast-max-width) items-start gap-(--rc-toast-gap)",
+  // width.
+  "pointer-events-auto relative box-border m-0 flex max-w-(--rc-toast-max-width)",
   "rounded-(--rc-toast-radius) border-(length:--rc-toast-border-width) border-solid border-(--rc-toast-border-color)",
   "bg-(--rc-toast-bg) px-(--rc-toast-padding-inline) py-(--rc-toast-padding-block) text-(--rc-toast-fg)",
   "[box-shadow:var(--rc-toast-shadow)]",
@@ -68,14 +69,24 @@ const toastClasses = [
   "motion-reduce:data-[state=open]:animate-rc-toast-fade-in motion-reduce:data-[state=closed]:animate-rc-toast-fade-out",
 ];
 
-/** The cross of the close button, drawn here rather than taken from an icon set. */
-function Cross() {
-  return (
-    <svg data-slot="toast-close-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none">
-      <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-    </svg>
-  );
-}
+// The parts of a toast are floats, because only floats give the action both of its places without
+// measuring anything: beside the message, before the close button, while they all fit on one line,
+// and otherwise under both, at the end edge. A float goes as high as it fits, and then as far to
+// its side as it can. The sides are physical ones, because not every browser knows the logical.
+const floatStart = "float-left rtl:float-right";
+const floatEnd = "float-right rtl:float-left";
+
+// The close button comes last for the keyboard and for assistive technology, so an empty float
+// keeps its place at the end of the first line. That place is as large as the button: a small
+// Button's height, with its icon grown to the person's text size. The message is at least as tall
+// and leaves it free, so that an action that does not fit goes below both, never beside the place.
+const closePlace =
+  "size-[calc(var(--rc-button-height-sm)_-_var(--rc-button-icon-size-sm)_+_var(--rc-button-icon-size-sm)_*_tan(atan2(var(--rc-font-size-16),var(--rc-dimension-16))))]";
+const besideClosePlace = cn(
+  "min-h-[calc(var(--rc-button-height-sm)_-_var(--rc-button-icon-size-sm)_+_var(--rc-button-icon-size-sm)_*_tan(atan2(var(--rc-font-size-16),var(--rc-dimension-16))))]",
+  "py-[calc((var(--rc-button-height-sm)_-_var(--rc-button-icon-size-sm)_+_var(--rc-button-icon-size-sm)_*_tan(atan2(var(--rc-font-size-16),var(--rc-dimension-16)))_-_1lh)_/_2)]",
+  "max-w-[calc(100%_-_(var(--rc-button-height-sm)_-_var(--rc-button-icon-size-sm)_+_var(--rc-button-icon-size-sm)_*_tan(atan2(var(--rc-font-size-16),var(--rc-dimension-16))))_-_var(--rc-toast-gap))]",
+);
 
 /**
  * The parts inside a toast. `Closes` wraps each button: in a live toast it makes the button close
@@ -93,18 +104,28 @@ function ToastParts({
   const { message, action, closeLabel } = options;
   return (
     <>
-      {/* The message and the action share a line while they fit. When they do not, the action
-          moves below the message, at the end. */}
+      {/* Each part has the gap below it, for the part that may come under it, and the negative
+          margin takes the last one back. */}
       <div
         data-slot="toast-content"
-        className="flex min-w-0 flex-auto flex-wrap items-start gap-(--rc-toast-gap)"
+        className="mb-[calc(0px_-_var(--rc-toast-gap))] flow-root min-w-0 flex-auto"
       >
+        {closeLabel !== undefined && (
+          <div
+            aria-hidden="true"
+            className={cn(floatEnd, "ms-(--rc-toast-gap) mb-(--rc-toast-gap)", closePlace)}
+          />
+        )}
         <RadixToast.Description
           data-slot="toast-message"
           // The first line is centered on the buttons beside it. Lines break by the rules of the
           // message's language, read from lang, as in Text: strictly for Japanese, and between
           // whole words for Korean. The action's label, a Button's, breaks by the same rules.
-          className="m-0 min-w-0 flex-auto py-[calc((var(--rc-button-height-sm)_-_1lh)_/_2)] font-(family-name:--rc-toast-message-font-family) text-(length:--rc-toast-message-font-size) leading-(--rc-toast-message-line-height) font-(--rc-toast-message-font-weight) tracking-(--rc-toast-message-letter-spacing) wrap-break-word whitespace-normal [&:lang(ja)]:[line-break:strict] [&:lang(ko)]:break-keep"
+          className={cn(
+            floatStart,
+            "m-0 mb-(--rc-toast-gap) box-border py-[calc((var(--rc-button-height-sm)_-_1lh)_/_2)] font-(family-name:--rc-toast-message-font-family) text-(length:--rc-toast-message-font-size) leading-(--rc-toast-message-line-height) font-(--rc-toast-message-font-weight) tracking-(--rc-toast-message-letter-spacing) wrap-break-word text-pretty whitespace-normal [&:lang(ja)]:[line-break:strict] [&:lang(ko)]:break-keep",
+            closeLabel !== undefined && besideClosePlace,
+          )}
         >
           {message}
         </RadixToast.Description>
@@ -114,7 +135,7 @@ function ToastParts({
               data-slot="toast-action"
               variant="ghost"
               size="sm"
-              className="ms-auto"
+              className={cn(floatEnd, "ms-(--rc-toast-gap) mb-(--rc-toast-gap)")}
               onClick={action.onClick}
             >
               {action.label}
@@ -129,7 +150,9 @@ function ToastParts({
             variant="ghost"
             size="sm"
             aria-label={closeLabel}
-            leadingIcon={<Cross />}
+            leadingIcon={<CloseCross data-slot="toast-close-icon" />}
+            // At the end of the first line.
+            className="absolute end-(--rc-toast-padding-inline) top-(--rc-toast-padding-block)"
             onClick={onClose}
           />
         </Closes>

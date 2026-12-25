@@ -25,7 +25,8 @@ const FIELDS = [
   { state: "read-only", label: "Account number", value: "DE89 3704 0044" },
 ];
 
-const field = ({ state, label, description, value, placeholder, error }) =>
+/** A picture of one field. The home page has it on its plates too. */
+export const field = ({ state, label, description, value, placeholder, error }) =>
   [
     `<span class="rc-input" data-state="${state}">`,
     `<span class="rc-input-label">${label}</span>`,
@@ -37,9 +38,10 @@ const field = ({ state, label, description, value, placeholder, error }) =>
     "</span>",
   ].join("");
 
-const STYLES = `
+export const styles = `
 .rc-stage:has(> .rc-input) {
   align-items: flex-start;
+  row-gap: var(--rc-space-6);
 }
 
 .rc-input {
@@ -109,12 +111,13 @@ const STYLES = `
 /** See renditions/button.mjs for what a renditions file exports. */
 export default function renditions(_context) {
   return {
+    lead: FIELDS.slice(0, 3).map(field).join(""),
     note: `The panels under "In every color mode" are static renditions, not the component: they
 take no text. They are styled only with the custom properties of the generated theme stylesheet,
 and each panel selects its mode with a ${code("data-theme")} attribute.`,
     sections: [
       { heading: "In every color mode", body: platesInEveryMode(FIELDS.map(field).join("")) },
     ],
-    styles: STYLES,
+    styles,
   };
 }

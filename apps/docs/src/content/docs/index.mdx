@@ -16,18 +16,32 @@ hero:
 ---
 
 import { Card, CardGrid } from "@astrojs/starlight/components";
+import themes from "../../generated/themes.html?raw";
 
 A raincoat is the layer that protects you when you are out in the rain. Raincoat is that layer
 for an app: it keeps accessibility, localization, and consistency intact whatever brand is worn
 on top.
 
+<Fragment set:html={themes} />
+
+<p class="rc-themes-caption">
+  One screen under the two themes of this repository. These are static renditions: see each theme
+  in every color mode on [Themes](/design-system/foundations/themes/), and each component on its own
+  page, from the [parity matrix](/design-system/components/parity-matrix/).
+</p>
+
 :::note[Status]
 Raincoat 1.0 is stable. One token source drives seven components on the web, iOS, and Android, in
 two themes: the Button, Typography, Input, Card, Dialog and Sheet, Tabs, and Toast. Each has an
-accepted RFC. On every platform, each is drawn right to left, at the largest text size, and in
+accepted RFC.
+
+On every platform, each is drawn right to left, at the largest text size, and in
 Vietnamese, Chinese, Japanese, Korean, and expanded English, and CI compares each drawing with its
-baseline. They are published to npm, the Maven repository, and the Swift mirror. Nothing is removed
+baseline.
+
+They are published to npm, the Maven repository, and the Swift mirror. Nothing is removed
 before the next major version, or sooner than two minor versions and 90 days after it is deprecated.
+
 The [releases page](https://github.com/raincoat-ui/design-system/releases) says what each release
 changes, the [parity matrix](/design-system/components/parity-matrix/) which platforms each component
 is on, and the [roadmap](/design-system/project/roadmap/) what each milestone delivered.

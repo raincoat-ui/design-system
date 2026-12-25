@@ -148,6 +148,15 @@ export function declarations(tokens) {
 const deprecation = (message) =>
   `/* Deprecated: ${String(message === true ? "" : message).replaceAll("*/", "* /")} */`;
 
+/**
+ * What the browser draws itself, such as scroll bars and the parts of a form field, follows the
+ * mode too, on any element that sets one.
+ */
+const colorScheme = (mode) => ({
+  name: "color-scheme",
+  value: mode.startsWith("dark") ? "dark" : "light",
+});
+
 const block = (selector, entries, indent = "") =>
   [
     `${indent}${selector} {`,
@@ -174,13 +183,16 @@ const block = (selector, entries, indent = "") =>
 export function buildThemeCss(files, { scope } = {}) {
   const load = (permutation) => declarations(compose(files, permutation).tokens);
 
-  const base = load(BASE);
+  const base = [colorScheme(BASE.mode), ...load(BASE)];
   const baseResolved = new Map(base.map((entry) => [entry.name, entry.resolved]));
   const differences = (permutation) =>
     load(permutation).filter((entry) => entry.resolved !== baseResolved.get(entry.name));
 
   const modes = Object.fromEntries(
-    MODES.slice(1).map((mode) => [mode, differences({ mode, density: BASE.density })]),
+    MODES.slice(1).map((mode) => [
+      mode,
+      [colorScheme(mode), ...differences({ mode, density: BASE.density })],
+    ]),
   );
   const compact = differences({ mode: BASE.mode, density: "compact" });
 

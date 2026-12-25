@@ -680,14 +680,48 @@ class RaincoatToastTest(themeId: String) {
         val action = compose.onNodeWithText("Undo").getUnclippedBoundsInRoot()
         val close = compose.onNodeWithContentDescription("Close").getUnclippedBoundsInRoot()
         val line = toast.message.lineHeight * toast.message.size
-        // At least two lines, then the action below them, at the end of the message's column; the
-        // close button stays at the end of the first line.
+        // At least two lines, with the close button at the end of the first; then the action below
+        // them, at the end edge, under the close button.
         val height = (message.bottom - message.top).value
         assertTrue("message height $height", height >= 2 * line)
-        assertTrue(action.top >= message.bottom)
-        assertEquals(message.right.value, action.right.value, 1f)
         assertTrue(close.top < message.top + line.dp)
         assertTrue(close.left >= message.right)
+        assertEquals(toast.gap.toFloat(), (action.top - message.bottom).value, 1f)
+        assertEquals(close.right.value, action.right.value, 1f)
+    }
+
+    @Test
+    fun `in right-to-left, an action below the message is at the left edge`() {
+        show(direction = LayoutDirection.Rtl) {
+            Box(Modifier.width(360.dp)) {
+                RaincoatToast(longMessage, actionLabel = "Undo", onAction = {}, closeLabel = "Close", onClose = {})
+            }
+        }
+        val message = compose.onNodeWithText(longMessage).getUnclippedBoundsInRoot()
+        val action = compose.onNodeWithText("Undo").getUnclippedBoundsInRoot()
+        val close = compose.onNodeWithContentDescription("Close").getUnclippedBoundsInRoot()
+        assertTrue(action.top >= message.bottom)
+        assertEquals(close.left.value, action.left.value, 1f)
+        assertTrue(close.right <= message.left)
+    }
+
+    @Test
+    fun `an action that does not fit beside a one-line message stays off the close button`() {
+        val gap = tokens().toast.gap.toFloat()
+        show {
+            RaincoatToast("Message archived", actionLabel = "Undo", onAction = {}, closeLabel = "Close", onClose = {}, modifier = Modifier.testTag("toast"))
+        }
+        val natural = compose.onNodeWithTag("toast").getUnclippedBoundsInRoot()
+        // As wide as it takes for everything on one line, less a little.
+        show {
+            Box(Modifier.width(natural.right - natural.left - 8.dp)) {
+                RaincoatToast("Message archived", actionLabel = "Undo", onAction = {}, closeLabel = "Close", onClose = {})
+            }
+        }
+        val action = compose.onNodeWithText("Undo").getUnclippedBoundsInRoot()
+        val close = compose.onNodeWithContentDescription("Close").getUnclippedBoundsInRoot()
+        assertEquals(gap, (action.top - close.bottom).value, 1f)
+        assertEquals(close.right.value, action.right.value, 1f)
     }
 
     /** How the text of a message was laid out. */
