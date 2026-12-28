@@ -10,7 +10,7 @@
     "android": "node android/listen.mjs"
   },
   "devDependencies": {
-    "@guidepup/guidepup": "0.41.0",
+    "@guidepup/guidepup": "0.41.1",
     "@guidepup/setup": "0.30.0"
   }
 }
